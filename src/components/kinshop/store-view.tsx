@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import type { CSSProperties } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import {
   AlertCircle,
@@ -13,6 +14,7 @@ import {
   Images,
   Loader2,
   MapPin,
+  MessageCircle,
   Minus,
   Plus,
   Search,
@@ -144,6 +146,16 @@ function ReviewItem({ review }: { review: ReviewData }) {
   )
 }
 
+/* P1 — thème de vitrine par boutique : seules les variables d'accent sont
+   remplacées (le noir/or KinShop reste le socle). */
+const STORE_THEMES: Record<string, { primary: string; foreground: string }> = {
+  emerald: { primary: "#10b981", foreground: "#022c22" },
+  gold: { primary: "#d9a928", foreground: "#171104" },
+  blue: { primary: "#3b82f6", foreground: "#eff6ff" },
+  rose: { primary: "#f43f5e", foreground: "#fff1f2" },
+  violet: { primary: "#8b5cf6", foreground: "#f5f3ff" },
+}
+
 export function StoreView({ slug, onBack, platformRate, config = {}, authUser = null, onAuthed }: StoreViewProps) {
   const [store, setStore] = useState<StoreData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -162,6 +174,39 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
 
   const [cart, setCart] = useState<CartLine[]>([])
   const [cartOpen, setCartOpen] = useState(false)
+
+  // P1 — panier persistant par boutique : on ne stocke que {id, qty} et on
+  // réhydrate depuis le catalogue courant (prix, stock et publication font foi).
+  const cartHydratedRef = useRef(false)
+  useEffect(() => {
+    if (!store || cartHydratedRef.current) return
+    cartHydratedRef.current = true
+    try {
+      const raw = localStorage.getItem(`ks_cart_${slug}`)
+      if (!raw) return
+      const saved = JSON.parse(raw) as { id: string; qty: number }[]
+      if (!Array.isArray(saved)) return
+      const lines: CartLine[] = []
+      for (const s of saved) {
+        const p = store.products?.find((x) => x.id === s.id && x.published !== false)
+        if (!p || p.stock <= 0) continue
+        lines.push({ product: p, qty: Math.max(1, Math.min(Number(s.qty) || 1, p.stock, 99)) })
+      }
+      if (lines.length > 0) setCart(lines)
+    } catch {
+      // stockage indisponible : panier volatile, sans bloquer l'achat
+    }
+  }, [store, slug])
+
+  useEffect(() => {
+    if (!cartHydratedRef.current) return
+    try {
+      if (cart.length === 0) localStorage.removeItem(`ks_cart_${slug}`)
+      else localStorage.setItem(`ks_cart_${slug}`, JSON.stringify(cart.map((l) => ({ id: l.product.id, qty: l.qty }))))
+    } catch {
+      // stockage indisponible
+    }
+  }, [cart, slug])
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState<{ ref: string; totalFC: number; totalUSD: number; whatsappUrl: string } | null>(null)
@@ -775,6 +820,37 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
     )
   }
 
+  // P1 — boutique en pause décidée par le vendeur (≠ suspension admin)
+  if (store.status === "paused") {
+    const waDigits = (store.whatsapp || "").replace(/\D/g, "")
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="text-center space-y-4 max-w-md">
+          <p className="text-6xl">⏸️</p>
+          <h1 className="text-2xl font-bold">{store.name} est en pause</h1>
+          <p className="text-muted-foreground">
+            Cette boutique a temporairement fermé ses commandes. Reviens très vite — ou contacte le vendeur
+            directement sur WhatsApp.
+          </p>
+          {waDigits && (
+            <div className="flex flex-col sm:flex-row gap-2 justify-center">
+              <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer">
+                <Button className="bg-emerald-600 hover:bg-emerald-700 text-white w-full">
+                  <MessageCircle className="w-4 h-4 mr-2" />
+                  Contacter sur WhatsApp
+                </Button>
+              </a>
+              <Button variant="outline" onClick={onBack}>
+                Aller sur KinShop
+              </Button>
+            </div>
+          )}
+          {!waDigits && <Button onClick={onBack}>Aller sur KinShop</Button>}
+        </div>
+      </div>
+    )
+  }
+
   // Mode maintenance global de la plateforme
   if (platform.maintenance) {
     return (
@@ -793,9 +869,19 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
   }
 
   const rate = store.rateFC
+  const theme = STORE_THEMES[store.colorTheme] ?? STORE_THEMES.emerald
+  const themeVars = {
+    "--primary": theme.primary,
+    "--primary-foreground": theme.foreground,
+    "--ring": theme.primary,
+  } as CSSProperties
+  const storeWaDigits = (store.whatsapp || "").replace(/\D/g, "")
+  const storeWaHref = storeWaDigits
+    ? `https://wa.me/${storeWaDigits}?text=${encodeURIComponent(`Bonjour ${store.name} 👋`)}`
+    : null
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-gold-400/10 to-background pb-24">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-gold-400/10 to-background pb-24" style={themeVars}>
       {/* Bandeau d'annonce globale (console admin) */}
       {platform.announcement && (
         <div className="bg-amber-100 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 text-center font-medium">
@@ -1058,6 +1144,19 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
         </section>
         )}
       </main>
+
+      {/* P1 — contact WhatsApp direct (FAB) */}
+      {storeWaHref && !success && !payment && (
+        <a
+          href={storeWaHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Contacter ${store.name} sur WhatsApp`}
+          className="fixed bottom-24 right-4 z-30 w-14 h-14 rounded-full bg-emerald-600 text-white shadow-xl shadow-emerald-900/30 flex items-center justify-center hover:bg-emerald-700 transition-colors"
+        >
+          <MessageCircle className="w-7 h-7" />
+        </a>
+      )}
 
       {/* Barre panier collante */}
       {cartCount > 0 && !success && !payment && (

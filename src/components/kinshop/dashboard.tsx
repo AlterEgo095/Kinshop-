@@ -90,6 +90,7 @@ import {
   formatFC,
   formatPhoneDisplay,
   formatUSD,
+  normalizePhone,
   normalizeSpecs,
   timeAgo,
   usdToFC,
@@ -113,6 +114,8 @@ import {
 import {
   DELIVERY_KINDS,
   DELIVERY_KIND_LABELS,
+  ORDER_STATUSES,
+  ORDER_STATUS_LABELS,
   REFUND_METHOD_LABELS,
   REFUND_STATUS_LABELS,
 } from "@/lib/order-workflow"
@@ -195,6 +198,19 @@ interface OrdersSummary {
   byStatus: Record<string, number>
 }
 
+interface CustomerRow {
+  phone: string
+  name: string
+  email: string
+  notes: string
+  tags: string[]
+  ordersCount: number
+  spentUSD: number
+  spentFC: number
+  firstOrderAt: string | null
+  lastOrderAt: string | null
+}
+
 export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, config = {} }: DashboardProps) {
   // V9 — Catégories dynamiques (console admin → Configuration · Catalogue)
   const categories = useMemo(() => {
@@ -210,6 +226,11 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   const [ordersTotal, setOrdersTotal] = useState(0)
   const [ordersPage, setOrdersPage] = useState(1)
   const [ordersLoadingMore, setOrdersLoadingMore] = useState(false)
+  // P1 — recherche/filtre commandes (appliqués côté serveur, ref pour ne pas
+  // recréer loadOrders à chaque frappe)
+  const orderFiltersRef = useRef<{ status: string; q: string }>({ status: "all", q: "" })
+  const [orderSearch, setOrderSearch] = useState("")
+  const [orderStatus, setOrderStatus] = useState("all")
   // B2 — remboursements (demande vendeur → décision admin)
   const [refunds, setRefunds] = useState<RefundRow[]>([])
   const [refundTarget, setRefundTarget] = useState<OrderData | null>(null)
@@ -217,6 +238,15 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   const [refundAmount, setRefundAmount] = useState("")
   const [refundMethod, setRefundMethod] = useState("mobile_money")
   const [refundBusy, setRefundBusy] = useState(false)
+  // P1 CRM — clients (fiches + agrégats calculés serveur)
+  const [customers, setCustomers] = useState<CustomerRow[]>([])
+  const [customerSearch, setCustomerSearch] = useState("")
+  const [customerTarget, setCustomerTarget] = useState<CustomerRow | null>(null)
+  const [cName, setCName] = useState("")
+  const [cEmail, setCEmail] = useState("")
+  const [cTags, setCTags] = useState("")
+  const [cNotes, setCNotes] = useState("")
+  const [customerSaving, setCustomerSaving] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   // P5 (F5-2) — demande de vérification
@@ -266,8 +296,14 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   const [sPhone, setSPhone] = useState("")
   const [sCity, setSCity] = useState("")
   const [sEmoji, setSEmoji] = useState("🛍️")
+  const [sTheme, setSTheme] = useState("emerald")
+  const [sRate, setSRate] = useState("")
   const [savingSettings, setSavingSettings] = useState(false)
+  const [pausing, setPausing] = useState(false)
   const [copied, setCopied] = useState(false)
+  // P1 — erreurs de chargement visibles + « Réessayer » (plus de catch silencieux)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   // Premium Chariow
   const [premiumOpen, setPremiumOpen] = useState(false)
@@ -282,6 +318,8 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   // V2 — Statistiques avancées & Notifications SMS
   const [stats, setStats] = useState<VendorStats | null>(null)
   const [statsLoading, setStatsLoading] = useState(true)
+  // P1 — horizon réel servi par le plan (Free 7 j, Premium 60 j) renvoyé par l'API
+  const [statsDays, setStatsDays] = useState(14)
   const [notifications, setNotifications] = useState<NotificationData[]>([])
   const [notifUnread, setNotifUnread] = useState(0)
   const [activeTab, setActiveTab] = useState("produits")
@@ -453,9 +491,15 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
 
   const loadOrders = useCallback(async (page = 1) => {
     try {
-      const res = await fetch(
-        `/api/orders?slug=${encodeURIComponent(slug)}&page=${page}&pageSize=50`,
-      )
+      const params = new URLSearchParams({
+        slug,
+        page: String(page),
+        pageSize: "50",
+      })
+      const f = orderFiltersRef.current
+      if (f.status !== "all") params.set("status", f.status)
+      if (f.q) params.set("q", f.q)
+      const res = await fetch(`/api/orders?${params.toString()}`)
       const data = await res.json()
       if (res.ok) {
         const list = (data.orders ?? []) as OrderData[]
@@ -475,6 +519,18 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     setOrdersLoadingMore(false)
   }
 
+  const applyOrderFilters = async () => {
+    orderFiltersRef.current = { status: orderStatus, q: orderSearch.trim() }
+    await loadOrders(1)
+  }
+
+  const resetOrderFilters = async () => {
+    setOrderSearch("")
+    setOrderStatus("all")
+    orderFiltersRef.current = { status: "all", q: "" }
+    await loadOrders(1)
+  }
+
   const loadRefunds = useCallback(async () => {
     try {
       const res = await fetch(`/api/refunds?slug=${encodeURIComponent(slug)}`, { cache: "no-store" })
@@ -484,6 +540,86 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
       // silencieux
     }
   }, [slug])
+
+  const loadCustomers = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/customers?slug=${encodeURIComponent(slug)}`, { cache: "no-store" })
+      const data = await res.json()
+      if (res.ok) setCustomers(Array.isArray(data.customers) ? data.customers : [])
+    } catch {
+      // silencieux
+    }
+  }, [slug])
+
+  const filteredCustomers = useMemo(() => {
+    const q = customerSearch.trim().toLowerCase()
+    if (!q) return customers
+    return customers.filter((c) =>
+      [c.name, c.phone, c.email, c.tags.join(" ")].join(" ").toLowerCase().includes(q),
+    )
+  }, [customers, customerSearch])
+
+  const openCustomer = (c: CustomerRow) => {
+    setCustomerTarget(c)
+    setCName(c.name)
+    setCEmail(c.email)
+    setCTags(c.tags.join(", "))
+    setCNotes(c.notes)
+  }
+
+  const saveCustomer = async () => {
+    if (!customerTarget) return
+    setCustomerSaving(true)
+    try {
+      const res = await fetch("/api/customers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug,
+          phone: customerTarget.phone,
+          name: cName,
+          email: cEmail,
+          tags: cTags,
+          notes: cNotes,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Enregistrement impossible.")
+      toast.success("Fiche client enregistrée ✅")
+      setCustomerTarget(null)
+      await loadCustomers()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur inconnue")
+    } finally {
+      setCustomerSaving(false)
+    }
+  }
+
+  // Export CSV (séparateur « ; » + BOM : ouverture directe dans Excel FR).
+  const exportCustomersCSV = () => {
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
+    const header = [
+      "Nom", "Téléphone", "Email", "Commandes", "Total FC", "Total USD",
+      "Première commande", "Dernière commande", "Étiquettes", "Notes",
+    ]
+    const date = (v: string | null) => (v ? new Date(v).toLocaleDateString("fr-FR") : "")
+    const rows = filteredCustomers.map((c) =>
+      [
+        c.name, formatPhoneDisplay(c.phone), c.email, c.ordersCount, Math.round(c.spentFC),
+        c.spentUSD.toFixed(2), date(c.firstOrderAt), date(c.lastOrderAt), c.tags.join(" | "), c.notes,
+      ]
+        .map(esc)
+        .join(";"),
+    )
+    const csv = "\uFEFF" + [header.map(esc).join(";"), ...rows].join("\r\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `clients-${slug}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   const submitRefund = async () => {
     if (!refundTarget) return
@@ -518,12 +654,18 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   }
 
   const loadStats = useCallback(async () => {
+    setStatsLoading(true)
     try {
-      const res = await fetch(`/api/stats?slug=${encodeURIComponent(slug)}&days=14`)
+      // 730 j demandés : le serveur clampe à l'horizon autorisé du plan
+      // (Free 7 j, Premium 60 j) et renvoie la valeur réellement appliquée.
+      const res = await fetch(`/api/stats?slug=${encodeURIComponent(slug)}&days=730`)
       const data = await res.json()
-      if (res.ok) setStats(data.stats)
+      if (res.ok) {
+        setStats(data.stats)
+        if (typeof data.plan?.statsDays === "number") setStatsDays(data.plan.statsDays)
+      }
     } catch {
-      // silencieux
+      setStats(null)
     } finally {
       setStatsLoading(false)
     }
@@ -828,13 +970,16 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
 
   useEffect(() => {
     let cancelled = false
+    setLoading(true)
+    setLoadError(null)
     ;(async () => {
       try {
         const res = await fetch(`/api/stores?slug=${encodeURIComponent(slug)}`)
         const data = await res.json()
         if (cancelled) return
         if (!res.ok) {
-          setNotFound(true)
+          if (res.status === 404) setNotFound(true)
+          else setLoadError("Impossible de charger ta boutique. Vérifie ta connexion puis réessaie.")
         } else {
           setStore(data.store)
           setProducts(data.store.products || [])
@@ -843,6 +988,8 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           setSPhone(formatPhoneDisplay(data.store.whatsapp))
           setSCity(data.store.city)
           setSEmoji(data.store.logoEmoji)
+          setSTheme(data.store.colorTheme || "emerald")
+          setSRate(String(data.store.rateFC ?? ""))
           // P2 — catégories structurées de la boutique (sélecteur du formulaire produit)
           fetch(`/api/store-categories?slug=${encodeURIComponent(slug)}`)
             .then((r) => (r.ok ? r.json() : null))
@@ -850,10 +997,10 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               if (!cancelled && d && Array.isArray(d.categories)) setStoreCats(d.categories)
             })
             .catch(() => {})
-          await Promise.all([loadOrders(), loadStats(), loadNotifications(), loadInvoices(), loadRefunds()])
+          await Promise.all([loadOrders(), loadStats(), loadNotifications(), loadInvoices(), loadRefunds(), loadCustomers()])
         }
       } catch {
-        if (!cancelled) setNotFound(true)
+        if (!cancelled) setLoadError("Connexion impossible. Vérifie ton réseau puis réessaie.")
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -861,7 +1008,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     return () => {
       cancelled = true
     }
-  }, [slug, loadOrders, loadStats, loadNotifications, loadInvoices, loadRefunds])
+  }, [slug, reloadKey, loadOrders, loadStats, loadNotifications, loadInvoices, loadRefunds, loadCustomers])
 
   // Synchronisation temps réel du taux FC/$ : quand l'admin change le taux
   // plateforme (cascade serveur sur les boutiques alignées), on recharge la
@@ -883,6 +1030,9 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
         if (cancelled || !res.ok || !data.store) return
         setStore(data.store)
         setProducts(data.store.products || [])
+        // le formulaire Réglages suit le taux plateforme (évite d'écraser
+        // la synchronisation admin avec une valeur périmée)
+        setSRate(String(data.store.rateFC ?? ""))
       } catch {
         // silencieux : le polling suivant réessaiera
       }
@@ -1069,6 +1219,16 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
 
   const saveSettings = async () => {
     if (!store) return
+    const waDigits = sPhone.replace(/\D/g, "")
+    if (waDigits.length < 9) {
+      toast.error("Numéro WhatsApp invalide : indique au moins 9 chiffres (ex. 0812345678).")
+      return
+    }
+    const rateNum = Number(String(sRate).replace(",", "."))
+    if (!Number.isFinite(rateNum) || rateNum < 100 || rateNum > 100000) {
+      toast.error("Taux FC/$ invalide (entre 100 et 100 000).")
+      return
+    }
     setSavingSettings(true)
     try {
       const res = await fetch("/api/stores", {
@@ -1081,17 +1241,42 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           whatsapp: sPhone,
           city: sCity,
           logoEmoji: sEmoji,
+          colorTheme: sTheme,
+          rateFC: rateNum,
         }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       setStore((s) => (s ? { ...s, ...data.store } : data.store))
-      setProducts((prev) => prev)
       toast.success("Réglages enregistrés ✅")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur")
     } finally {
       setSavingSettings(false)
+    }
+  }
+
+  // P1 — pause boutique : le vendeur peut fermer temporairement sa vitrine
+  // (les commandes sont refusées côté serveur) ; une suspension administrative
+  // reste hors de sa portée (403 serveur).
+  const togglePause = async () => {
+    if (!store || pausing) return
+    const next = store.status === "paused" ? "active" : "paused"
+    setPausing(true)
+    try {
+      const res = await fetch("/api/stores", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: store.slug, status: next }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error)
+      setStore((s) => (s ? { ...s, ...data.store } : data.store))
+      toast.success(next === "paused" ? "Boutique en pause — les commandes sont suspendues." : "Boutique réactivée ✅")
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur")
+    } finally {
+      setPausing(false)
     }
   }
 
@@ -1454,6 +1639,19 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     )
   }
 
+  if (loadError && !store) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="text-center space-y-4 max-w-sm">
+          <p className="text-5xl">📡</p>
+          <h1 className="text-xl font-bold">Chargement impossible</h1>
+          <p className="text-sm text-muted-foreground">{loadError}</p>
+          <Button onClick={() => setReloadKey((k) => k + 1)}>Réessayer</Button>
+        </div>
+      </div>
+    )
+  }
+
   if (notFound || !store) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
@@ -1472,6 +1670,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     orders.filter((o) => o.status !== "cancelled").reduce((sum, o) => sum + o.totalFC, 0)
   const totalOrders = ordersSummary?.count ?? orders.length
   const openRefunds = refunds.filter((r) => ["requested", "approved"].includes(r.status)).length
+  const orderFiltersActive = orderSearch.trim() !== "" || orderStatus !== "all"
 
   return (
     <div className="min-h-screen flex flex-col bg-muted/30">
@@ -1494,7 +1693,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                     Vérifiée
                   </Badge>
                 )}
-                {store.isPremium && (
+                {premiumUnlocked && (
                   <Badge className="shrink-0 bg-amber-400 hover:bg-amber-400 text-amber-950 border-0 h-5 px-1.5 text-[10px] gap-0.5">
                     <Crown className="w-3 h-3" />
                     Premium
@@ -1633,7 +1832,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
         )}
 
         {/* Bandeau Premium Chariow */}
-        {!store.isPremium ? (
+        {!premiumUnlocked ? (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1690,6 +1889,13 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               Commandes
               {newOrders > 0 && (
                 <Badge className="ml-2 h-5 px-1.5 bg-amber-500 hover:bg-amber-500">{newOrders}</Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="clients" className="px-4">
+              <Users className="w-4 h-4 mr-1.5" />
+              Clients
+              {customers.length > 0 && (
+                <Badge variant="outline" className="ml-2 h-5 px-1.5">{customers.length}</Badge>
               )}
             </TabsTrigger>
             <TabsTrigger value="remboursements" className="px-4">
@@ -1867,18 +2073,60 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
 
           {/* ─── COMMANDES ─── */}
           <TabsContent value="commandes" className="space-y-3">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") applyOrderFilters()
+                }}
+                placeholder="Rechercher (réf, client, téléphone…)"
+                className="sm:flex-1"
+              />
+              <Select value={orderStatus} onValueChange={setOrderStatus}>
+                <SelectTrigger className="sm:w-52">
+                  <SelectValue placeholder="Tous les statuts" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous les statuts</SelectItem>
+                  {ORDER_STATUSES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {ORDER_STATUS_LABELS[s] ?? s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button variant="outline" onClick={applyOrderFilters}>
+                Filtrer
+              </Button>
+              {orderFiltersActive && (
+                <Button variant="ghost" onClick={resetOrderFilters}>
+                  Réinitialiser
+                </Button>
+              )}
+            </div>
             {orders.length === 0 ? (
               <Card>
                 <CardContent className="p-10 text-center space-y-3">
                   <p className="text-5xl">🛒</p>
-                  <p className="font-semibold">Pas encore de commande</p>
-                  <p className="text-sm text-muted-foreground">
-                    Partage ton lien dans ton statut WhatsApp — les commandes arriveront ici.
+                  <p className="font-semibold">
+                    {orderFiltersActive ? "Aucune commande ne correspond" : "Pas encore de commande"}
                   </p>
-                  <Button onClick={() => setShareOpen(true)}>
-                    <Share2 className="w-4 h-4 mr-1" />
-                    Partager ma boutique
-                  </Button>
+                  <p className="text-sm text-muted-foreground">
+                    {orderFiltersActive
+                      ? "Essaie un autre statut ou efface la recherche."
+                      : "Partage ton lien dans ton statut WhatsApp — les commandes arriveront ici."}
+                  </p>
+                  {orderFiltersActive ? (
+                    <Button variant="outline" onClick={resetOrderFilters}>
+                      Réinitialiser les filtres
+                    </Button>
+                  ) : (
+                    <Button onClick={() => setShareOpen(true)}>
+                      <Share2 className="w-4 h-4 mr-1" />
+                      Partager ma boutique
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             ) : (
@@ -2114,10 +2362,13 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               </div>
             ) : !stats ? (
               <Card>
-                <CardContent className="p-10 text-center space-y-2">
+                <CardContent className="p-10 text-center space-y-3">
                   <p className="text-5xl">📊</p>
                   <p className="font-semibold">Statistiques indisponibles</p>
-                  <p className="text-sm text-muted-foreground">Réessaie dans un instant.</p>
+                  <p className="text-sm text-muted-foreground">La connexion a échoué. Tes données sont intactes.</p>
+                  <Button variant="outline" onClick={loadStats}>
+                    Réessayer
+                  </Button>
                 </CardContent>
               </Card>
             ) : (
@@ -2127,7 +2378,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                   <Card>
                     <CardContent className="p-4 space-y-1">
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Eye className="w-3.5 h-3.5" /> Vues (14 j)
+                        <Eye className="w-3.5 h-3.5" /> Vues ({statsDays} j)
                       </p>
                       <p className="text-2xl font-extrabold">{stats.views.period}</p>
                       <p
@@ -2144,7 +2395,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                   <Card>
                     <CardContent className="p-4 space-y-1">
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <UserCheck className="w-3.5 h-3.5" /> Visiteurs uniques (14 j)
+                        <UserCheck className="w-3.5 h-3.5" /> Visiteurs uniques ({statsDays} j)
                       </p>
                       <p className="text-2xl font-extrabold">{stats.views.uniques?.period ?? 0}</p>
                       <p className="text-xs text-muted-foreground">{stats.views.uniques?.total ?? 0} sur l&apos;horizon du plan</p>
@@ -2153,7 +2404,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                   <Card>
                     <CardContent className="p-4 space-y-1">
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <ShoppingCart className="w-3.5 h-3.5" /> Commandes (14 j)
+                        <ShoppingCart className="w-3.5 h-3.5" /> Commandes ({statsDays} j)
                       </p>
                       <p className="text-2xl font-extrabold">{stats.orders.period}</p>
                       <p className="text-xs text-muted-foreground">{stats.orders.total} au total</p>
@@ -2255,27 +2506,29 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
 
                   <Card>
                     <CardContent className="p-5 space-y-3">
-                      <p className="font-semibold text-sm">Suivi des commandes (14 j)</p>
+                      <p className="font-semibold text-sm">Suivi des commandes ({statsDays} j)</p>
                       <div className="space-y-2">
-                        {(
-                          [
-                            ["new", "Nouvelles"],
-                            ["paid", "Payées en ligne"],
-                            ["confirmed", "Confirmées"],
-                            ["delivered", "Livrées"],
-                            ["cancelled", "Annulées"],
-                          ] as const
-                        ).map(([k, label]) => {
+                        {ORDER_STATUSES.map((k) => {
                           const v = stats.statusFunnel[k] ?? 0
                           const max = Math.max(...Object.values(stats.statusFunnel), 1)
+                          const terminal = ["cancelled", "returned", "refunded", "disputed"].includes(k)
+                          const bar = terminal
+                            ? "bg-red-300"
+                            : k === "paid" || k === "delivered"
+                              ? "bg-emerald-500"
+                              : k === "out_for_delivery"
+                                ? "bg-sky-400"
+                                : k === "new"
+                                  ? "bg-amber-400"
+                                  : "bg-emerald-400/70"
                           return (
                             <div key={k} className="flex items-center gap-2 text-sm">
-                              <span className="w-28 text-xs text-muted-foreground shrink-0">{label}</span>
+                              <span className="w-32 text-xs text-muted-foreground shrink-0 truncate">
+                                {ORDER_STATUS_LABELS[k] ?? k}
+                              </span>
                               <div className="flex-1 h-5 bg-muted rounded-md overflow-hidden">
                                 <div
-                                  className={`h-full rounded-md ${
-                                    k === "cancelled" ? "bg-red-300" : k === "paid" ? "bg-emerald-500" : "bg-emerald-400/70"
-                                  }`}
+                                  className={`h-full rounded-md ${bar}`}
                                   style={{ width: `${(v / max) * 100}%` }}
                                 />
                               </div>
@@ -2654,7 +2907,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
 
           {/* ─── DOMAINE PERSONNALISÉ (V7 — Premium) ─── */}
           <TabsContent value="domaine" className="space-y-4">
-            {!store.isPremium ? (
+            {!premiumUnlocked ? (
               <Card className="max-w-2xl">
                 <CardContent className="p-6 text-center space-y-4">
                   <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
@@ -2901,13 +3154,81 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                   <Textarea value={sDesc} onChange={(e) => setSDesc(e.target.value)} rows={3} maxLength={300} />
                 </div>
 
-                <div className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">
-                  💡 Le taux de change est de <strong className="text-foreground">{formatFC(store.rateFC)}</strong> pour 1 $. Il servira à afficher tous les prix en FC.
+                {/* P1 — thème de la vitrine : appliqué à la boutique publique */}
+                <div className="space-y-2">
+                  <Label>Couleur de la vitrine</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      ["emerald", "Émeraude", "bg-emerald-500"],
+                      ["gold", "Or KinShop", "bg-amber-500"],
+                      ["blue", "Bleu", "bg-blue-500"],
+                      ["rose", "Rose", "bg-rose-500"],
+                      ["violet", "Violet", "bg-violet-500"],
+                    ].map(([value, label, cls]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setSTheme(value)}
+                        className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm transition-all ${
+                          sTheme === value ? "border-primary bg-primary/10 font-semibold" : "border-border hover:border-primary/40"
+                        }`}
+                      >
+                        <span className={`w-4 h-4 rounded-full ${cls}`} />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Taux FC/$ (1 $ en FC)</Label>
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={100}
+                      max={100000}
+                      value={sRate}
+                      onChange={(e) => setSRate(e.target.value)}
+                    />
+                  </div>
+                  <div className="rounded-xl bg-muted p-4 text-sm text-muted-foreground self-end">
+                    💡 Taux actuel : <strong className="text-foreground">{formatFC(store.rateFC)}</strong> pour 1 $. Il sert à afficher
+                    tous les prix en FC.
+                  </div>
                 </div>
 
                 <Button onClick={saveSettings} disabled={savingSettings}>
                   {savingSettings ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
                   Enregistrer les modifications
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* P1 — pause boutique : fermeture temporaire par le vendeur.
+                Les visiteurs voient « Boutique en pause » et les commandes sont
+                refusées serveur ; une suspension admin n'est pas réversible ici. */}
+            <Card>
+              <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+                <div className="flex-1">
+                  <p className="font-bold flex items-center gap-2">
+                    {store.status === "paused" ? "⏸️ Boutique en pause" : "Boutique ouverte"}
+                    <Badge variant={store.status === "paused" ? "destructive" : "secondary"} className="text-xs">
+                      {store.status === "paused" ? "Pause" : "En ligne"}
+                    </Badge>
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    En pause, ta vitrine reste visible mais les commandes sont refusées. Tu peux rouvrir à tout moment.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={togglePause}
+                  disabled={pausing || store.status === "suspended"}
+                  className="shrink-0"
+                >
+                  {pausing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                  {store.status === "paused" ? "Réouvrir la boutique" : "Mettre en pause"}
                 </Button>
               </CardContent>
             </Card>
@@ -3004,6 +3325,78 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               </CardContent>
             </Card>
             </div>
+          </TabsContent>
+
+          {/* ─── CLIENTS (CRM minimal : fiches + LTV calculée serveur) ─── */}
+          <TabsContent value="clients" className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:justify-between">
+              <Input
+                placeholder="Rechercher (nom, téléphone, e-mail, étiquette…)"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                className="sm:max-w-xs"
+              />
+              <div className="flex items-center gap-2">
+                <p className="text-sm text-muted-foreground">{filteredCustomers.length} client(s)</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={exportCustomersCSV}
+                  disabled={filteredCustomers.length === 0}
+                >
+                  <FileText className="w-4 h-4 mr-1" />
+                  Exporter CSV
+                </Button>
+              </div>
+            </div>
+
+            {filteredCustomers.length === 0 ? (
+              <Card>
+                <CardContent className="p-10 text-center space-y-2">
+                  <p className="text-5xl">👥</p>
+                  <p className="font-semibold">Aucun client pour le moment</p>
+                  <p className="text-sm text-muted-foreground">
+                    Les clients apparaissent automatiquement dès leur première commande.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-2 max-h-[70vh] overflow-y-auto scrollbar-thin pr-1">
+                {filteredCustomers.map((c) => (
+                  <Card key={c.phone}>
+                    <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">
+                        {(c.name || "?").slice(0, 1).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold truncate">{c.name || "Client sans nom"}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatPhoneDisplay(c.phone)}
+                          {c.email ? ` · ${c.email}` : ""}
+                        </p>
+                        {c.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {c.tags.map((t) => (
+                              <Badge key={t} variant="outline" className="text-[10px]">{t}</Badge>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="sm:text-right shrink-0">
+                        <p className="font-bold text-primary text-sm">{formatFC(c.spentFC)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {c.ordersCount} commande(s)
+                          {c.lastOrderAt ? ` · ${timeAgo(c.lastOrderAt)}` : " · jamais commandé"}
+                        </p>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => openCustomer(c)}>
+                        Fiche
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </TabsContent>
 
           {/* ─── REMBOURSEMENTS (demande vendeur → décision admin) ─── */}
@@ -3129,6 +3522,82 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               <Button onClick={submitRefund} disabled={refundBusy}>
                 {refundBusy && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
                 Envoyer la demande
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Dialog : fiche client (CRM minimal) */}
+        <Dialog open={!!customerTarget} onOpenChange={(o) => !o && setCustomerTarget(null)}>
+          <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto scrollbar-thin">
+            <DialogHeader>
+              <DialogTitle>Fiche client</DialogTitle>
+              <DialogDescription>
+                {customerTarget ? formatPhoneDisplay(customerTarget.phone) : ""} ·{" "}
+                {customerTarget?.ordersCount ?? 0} commande(s) · LTV{" "}
+                {customerTarget ? formatFC(customerTarget.spentFC) : ""}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div>
+                <Label htmlFor="c-name">Nom</Label>
+                <Input id="c-name" value={cName} maxLength={80} onChange={(e) => setCName(e.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="c-email">E-mail</Label>
+                <Input
+                  id="c-email"
+                  type="email"
+                  value={cEmail}
+                  maxLength={120}
+                  onChange={(e) => setCEmail(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="c-tags">Étiquettes (séparées par des virgules)</Label>
+                <Input
+                  id="c-tags"
+                  value={cTags}
+                  maxLength={200}
+                  placeholder="VIP, Grossiste, À relancer…"
+                  onChange={(e) => setCTags(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="c-notes">Notes internes (jamais publiques)</Label>
+                <Textarea
+                  id="c-notes"
+                  rows={3}
+                  maxLength={1000}
+                  value={cNotes}
+                  onChange={(e) => setCNotes(e.target.value)}
+                />
+              </div>
+              {customerTarget && (
+                <div className="rounded-xl bg-muted/60 p-3 space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground">Dernières commandes</p>
+                  {orders
+                    .filter((o) => normalizePhone(o.customerPhone) === customerTarget.phone)
+                    .slice(0, 8)
+                    .map((o) => (
+                      <p key={o.id} className="text-xs">
+                        <span className="font-mono">{o.ref}</span> · {formatFC(o.totalFC)} ·{" "}
+                        {timeAgo(o.createdAt)}
+                      </p>
+                    ))}
+                  {orders.filter((o) => normalizePhone(o.customerPhone) === customerTarget.phone).length === 0 && (
+                    <p className="text-xs text-muted-foreground">Aucune commande chargée pour ce client.</p>
+                  )}
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCustomerTarget(null)} disabled={customerSaving}>
+                Annuler
+              </Button>
+              <Button onClick={saveCustomer} disabled={customerSaving}>
+                {customerSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                Enregistrer
               </Button>
             </DialogFooter>
           </DialogContent>

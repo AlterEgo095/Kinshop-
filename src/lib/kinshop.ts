@@ -285,7 +285,7 @@ export interface VendorStats {
   avgBasketUSD: number
   repeatCustomers: number
   topProducts: TopProductStat[]
-  statusFunnel: Record<OrderStatus, number>
+  statusFunnel: Record<string, number>
   payments: Record<PaymentMethod, number>
   trendPct: number // évolution vues 7 derniers j vs 7 précédents
 }

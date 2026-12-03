@@ -60,6 +60,8 @@ model Store {
   // V10 — Catalogue hiérarchisé & promotion payante (indépendante de Premium)
   storeCategories StoreCategory[]
   boosts          BoostCampaign[]
+  // P1 CRM — fiches clients (notes internes, étiquettes, e-mail)
+  customers       Customer[]
   // Phase E — Ledger (mode ombre) : regroupement des écritures financières de
   // la boutique — AUCUN champ de solde stocké (les agrégats se calculent
   // depuis LedgerEntry, source de vérité unique) ; aucune exposition vendeur.
@@ -342,6 +344,25 @@ model Refund {
   updatedAt       DateTime @updatedAt
 
   @@index([orderId])
+}
+
+// P1 CRM — fiche client par boutique. Les agrégats (nombre de commandes, LTV,
+// première/dernière commande) sont TOUJOURS recalculés depuis Order (source de
+// vérité) : aucune valeur financière n'est dupliquée ici.
+model Customer {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  phone     String // numéro normalisé (clé de fusion des commandes)
+  name      String   @default("")
+  email     String   @default("")
+  notes     String   @default("") // notes internes du vendeur (jamais publiques)
+  tags      String   @default("") // étiquettes libres, séparées par des virgules
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([storeId, phone])
+  @@index([storeId])
 }
 
 // V10 — Signalement (boutique/produit/commande/utilisateur) — workflow de modération.

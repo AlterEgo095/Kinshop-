@@ -3,10 +3,10 @@ import { db } from "@/lib/db"
 import { requireStoreOwner } from "@/lib/auth"
 import { planOf } from "@/lib/plans"
 import { getPlanQuotas } from "@/lib/config-registry"
+import { ORDER_STATUSES } from "@/lib/order-workflow"
 import type {
   DailyPoint,
   OrderItem,
-  OrderStatus,
   PaymentMethod,
   TopProductStat,
   VendorStats,
@@ -157,11 +157,13 @@ export async function GET(req: NextRequest) {
       .sort((a, b) => b.qty - a.qty || b.revenueUSD - a.revenueUSD)
       .slice(0, 5)
 
-    // Entonnoir statuts + paiements (période)
-    const statusFunnel: Record<OrderStatus, number> = { new: 0, paid: 0, confirmed: 0, delivered: 0, cancelled: 0 }
+    // Entonnoir statuts + paiements (période) — les 12 statuts du workflow
+    const statusFunnel: Record<string, number> = Object.fromEntries(
+      ORDER_STATUSES.map((s) => [s, 0]),
+    )
     const payments: Record<PaymentMethod, number> = { mpesa: 0, airtel: 0, orange: 0, cash: 0 }
     for (const o of orderRows) {
-      if (o.status in statusFunnel) statusFunnel[o.status as OrderStatus] += 1
+      if (o.status in statusFunnel) statusFunnel[o.status] += 1
       if (o.paymentMethod in payments) payments[o.paymentMethod as PaymentMethod] += 1
     }
 

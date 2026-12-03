@@ -140,6 +140,24 @@ export async function GET(req: NextRequest) {
       )
     }
 
+    // P1 — pause boutique : le public voit un avis « en pause » (pas le
+    // catalogue), le propriétaire garde l'accès complet à son dashboard.
+    if (store.status === "paused" && !isStoreOwner) {
+      return NextResponse.json(
+        {
+          store: {
+            slug: store.slug,
+            name: store.name,
+            logoEmoji: store.logoEmoji,
+            whatsapp: store.whatsapp,
+            status: "paused",
+            products: [],
+          },
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      )
+    }
+
     // Réponse publique : masque les champs internes (Chariow, jeton de domaine, owner)
     // P1 (Phase C) : paymentSettings (coordonnées de collecte du vendeur) n'est
     // JAMAIS exposé publiquement — lecture réservée au propriétaire via
@@ -206,8 +224,38 @@ export async function PATCH(req: NextRequest) {
     if (typeof body.whatsapp === "string") {
       const digits = body.whatsapp.replace(/\D/g, "")
       if (digits.length >= 9) data.whatsapp = digits
+      // P1 — plus d'ignorance silencieuse : un numéro invalide est refusé,
+      // le vendeur voit l'erreur au lieu d'un faux « enregistré ».
+      else if (digits.length > 0) {
+        return NextResponse.json(
+          { error: "Numéro WhatsApp invalide : au moins 9 chiffres (ex. 0812345678)." },
+          { status: 400 },
+        )
+      }
     }
-    if (Number(body.rateFC) > 0) data.rateFC = Number(body.rateFC)
+    // P1 — thème de la vitrine (liste fermée, appliqué côté storefront)
+    if (typeof body.colorTheme === "string") {
+      if (!["emerald", "gold", "blue", "rose", "violet"].includes(body.colorTheme)) {
+        return NextResponse.json({ error: "Thème de vitrine inconnu." }, { status: 400 })
+      }
+      data.colorTheme = body.colorTheme
+    }
+    // P1 — pause boutique décidée par le vendeur (active ↔ paused). La
+    // suspension administrative reste protégée par requireStoreOwner.
+    if (body.status !== undefined) {
+      const next = String(body.status)
+      if (!["active", "paused"].includes(next)) {
+        return NextResponse.json({ error: "Statut de boutique invalide." }, { status: 400 })
+      }
+      data.status = next
+    }
+    if (Number(body.rateFC) > 0) {
+      const rate = Number(body.rateFC)
+      if (rate < 100 || rate > 100000) {
+        return NextResponse.json({ error: "Taux FC/$ invalide (entre 100 et 100 000)." }, { status: 400 })
+      }
+      data.rateFC = rate
+    }
 
     // P1 (Phase C) — coordonnées de paiement direct (validation stricte)
     if (body.paymentSettings !== undefined) {
