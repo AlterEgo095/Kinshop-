@@ -13,6 +13,8 @@ import {
   Banknote,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Crown,
   ExternalLink,
@@ -395,6 +397,51 @@ function parseItems(itemsJson: string): { name: string; qty: number; priceUSD: n
 
 /* ─────────── Petits composants ─────────── */
 
+const ADMIN_PAGE_SIZE = 25
+
+/** Pagination serveur des listes de la console (une page de 25 lignes). */
+function Pager({
+  page,
+  totalPages,
+  total,
+  loading,
+  onPage,
+}: {
+  page: number
+  totalPages: number
+  total: number
+  loading: boolean
+  onPage: (p: number) => void
+}) {
+  return (
+    <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-8 gap-1"
+        disabled={loading || page <= 1}
+        onClick={() => onPage(page - 1)}
+        aria-label="Page précédente"
+      >
+        <ChevronLeft className="w-4 h-4" /> Précédent
+      </Button>
+      <span aria-live="polite">
+        Page <span className="font-semibold text-foreground">{page}</span> / {totalPages} · {total} résultat{total > 1 ? "s" : ""}
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-8 gap-1"
+        disabled={loading || page >= totalPages}
+        onClick={() => onPage(page + 1)}
+        aria-label="Page suivante"
+      >
+        Suivant <ChevronRight className="w-4 h-4" />
+      </Button>
+    </div>
+  )
+}
+
 function Stars({ n, className = "" }: { n: number; className?: string }) {
   const filled = Math.min(5, Math.max(1, Math.round(n)))
   return (
@@ -479,6 +526,8 @@ export function AdminConsole({
   const [storesQ, setStoresQ] = useState("")
   const [storesStatus, setStoresStatus] = useState("all")
   const [storesPremium, setStoresPremium] = useState("all")
+  const [storesPage, setStoresPage] = useState(1)
+  const [storesTotal, setStoresTotal] = useState(0)
   const [deleteStore, setDeleteStore] = useState<AdminStoreRow | null>(null)
   const [storeActionBusy, setStoreActionBusy] = useState<string | null>(null)
 
@@ -489,6 +538,8 @@ export function AdminConsole({
   const [ordersStatus, setOrdersStatus] = useState("all")
   const [ordersPay, setOrdersPay] = useState("all")
   const [ordersStore, setOrdersStore] = useState("all")
+  const [ordersPage, setOrdersPage] = useState(1)
+  const [ordersTotal, setOrdersTotal] = useState(0)
   const [detailOrder, setDetailOrder] = useState<AdminOrderRow | null>(null)
   const [deleteOrder, setDeleteOrder] = useState<AdminOrderRow | null>(null)
 
@@ -498,6 +549,8 @@ export function AdminConsole({
   const [productsQ, setProductsQ] = useState("")
   const [productsStore, setProductsStore] = useState("all")
   const [productsCat, setProductsCat] = useState("all")
+  const [productsPage, setProductsPage] = useState(1)
+  const [productsTotal, setProductsTotal] = useState(0)
   const [stockEdits, setStockEdits] = useState<Record<string, string>>({})
   const [deleteProduct, setDeleteProduct] = useState<AdminProductRow | null>(null)
 
@@ -507,6 +560,8 @@ export function AdminConsole({
   const [reviewsQ, setReviewsQ] = useState("")
   const [reviewsStore, setReviewsStore] = useState("all")
   const [reviewsVisibility, setReviewsVisibility] = useState("all")
+  const [reviewsPage, setReviewsPage] = useState(1)
+  const [reviewsTotal, setReviewsTotal] = useState(0)
   const [deleteReview, setDeleteReview] = useState<AdminReviewRow | null>(null)
   const [reviewBusy, setReviewBusy] = useState<string | null>(null)
 
@@ -578,65 +633,90 @@ export function AdminConsole({
     setStoresLoading(true)
     try {
       const res = await adminFetch(
-        `/api/admin/stores?q=${encodeURIComponent(storesQ)}&status=${storesStatus}&premium=${storesPremium}`,
+        `/api/admin/stores?q=${encodeURIComponent(storesQ)}&status=${storesStatus}&premium=${storesPremium}&page=${storesPage}&pageSize=${ADMIN_PAGE_SIZE}`,
       )
       const data = await res.json()
-      if (res.ok) setStores(data.stores)
-      else toast.error(await readError(res))
+      if (res.ok) {
+        // Page devenue vide (suppression du dernier élément) : revenir en arrière.
+        if (data.stores.length === 0 && storesPage > (data.totalPages ?? 1)) {
+          setStoresPage(Math.max(1, data.totalPages ?? 1))
+        } else {
+          setStores(data.stores)
+          setStoresTotal(data.total ?? 0)
+        }
+      } else toast.error(await readError(res))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur réseau")
     } finally {
       setStoresLoading(false)
     }
-  }, [adminFetch, storesQ, storesStatus, storesPremium])
+  }, [adminFetch, storesQ, storesStatus, storesPremium, storesPage])
 
   const loadOrders = useCallback(async () => {
     setOrdersLoading(true)
     try {
       const res = await adminFetch(
-        `/api/admin/orders?q=${encodeURIComponent(ordersQ)}&status=${ordersStatus}&pay=${ordersPay}&storeId=${ordersStore === "all" ? "" : ordersStore}`,
+        `/api/admin/orders?q=${encodeURIComponent(ordersQ)}&status=${ordersStatus}&pay=${ordersPay}&storeId=${ordersStore === "all" ? "" : ordersStore}&page=${ordersPage}&pageSize=${ADMIN_PAGE_SIZE}`,
       )
       const data = await res.json()
-      if (res.ok) setOrders(data.orders)
-      else toast.error(await readError(res))
+      if (res.ok) {
+        if (data.orders.length === 0 && ordersPage > (data.totalPages ?? 1)) {
+          setOrdersPage(Math.max(1, data.totalPages ?? 1))
+        } else {
+          setOrders(data.orders)
+          setOrdersTotal(data.total ?? 0)
+        }
+      } else toast.error(await readError(res))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur réseau")
     } finally {
       setOrdersLoading(false)
     }
-  }, [adminFetch, ordersQ, ordersStatus, ordersPay, ordersStore])
+  }, [adminFetch, ordersQ, ordersStatus, ordersPay, ordersStore, ordersPage])
 
   const loadProducts = useCallback(async () => {
     setProductsLoading(true)
     try {
       const res = await adminFetch(
-        `/api/admin/products?q=${encodeURIComponent(productsQ)}&storeId=${productsStore === "all" ? "" : productsStore}&category=${productsCat === "all" ? "" : productsCat}`,
+        `/api/admin/products?q=${encodeURIComponent(productsQ)}&storeId=${productsStore === "all" ? "" : productsStore}&category=${productsCat === "all" ? "" : productsCat}&page=${productsPage}&pageSize=${ADMIN_PAGE_SIZE}`,
       )
       const data = await res.json()
-      if (res.ok) setProducts(data.products)
-      else toast.error(await readError(res))
+      if (res.ok) {
+        if (data.products.length === 0 && productsPage > (data.totalPages ?? 1)) {
+          setProductsPage(Math.max(1, data.totalPages ?? 1))
+        } else {
+          setProducts(data.products)
+          setProductsTotal(data.total ?? 0)
+        }
+      } else toast.error(await readError(res))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur réseau")
     } finally {
       setProductsLoading(false)
     }
-  }, [adminFetch, productsQ, productsStore, productsCat])
+  }, [adminFetch, productsQ, productsStore, productsCat, productsPage])
 
   const loadReviews = useCallback(async () => {
     setReviewsLoading(true)
     try {
       const res = await adminFetch(
-        `/api/admin/reviews?q=${encodeURIComponent(reviewsQ)}&storeId=${reviewsStore === "all" ? "" : reviewsStore}&hidden=${reviewsVisibility}`,
+        `/api/admin/reviews?q=${encodeURIComponent(reviewsQ)}&storeId=${reviewsStore === "all" ? "" : reviewsStore}&hidden=${reviewsVisibility}&page=${reviewsPage}&pageSize=${ADMIN_PAGE_SIZE}`,
       )
       const data = await res.json()
-      if (res.ok) setReviews(data.reviews)
-      else toast.error(await readError(res))
+      if (res.ok) {
+        if (data.reviews.length === 0 && reviewsPage > (data.totalPages ?? 1)) {
+          setReviewsPage(Math.max(1, data.totalPages ?? 1))
+        } else {
+          setReviews(data.reviews)
+          setReviewsTotal(data.total ?? 0)
+        }
+      } else toast.error(await readError(res))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur réseau")
     } finally {
       setReviewsLoading(false)
     }
-  }, [adminFetch, reviewsQ, reviewsStore, reviewsVisibility])
+  }, [adminFetch, reviewsQ, reviewsStore, reviewsVisibility, reviewsPage])
 
   const loadGrowth = useCallback(async () => {
     setGrowthLoading(true)
@@ -778,6 +858,20 @@ export function AdminConsole({
       void loadLogs()
     }
   }, [authed, tab, loadSettings, loadLogs])
+
+  /* ── Filtre modifié → retour à la première page ── */
+  useEffect(() => {
+    setStoresPage(1)
+  }, [storesQ, storesStatus, storesPremium])
+  useEffect(() => {
+    setOrdersPage(1)
+  }, [ordersQ, ordersStatus, ordersPay, ordersStore])
+  useEffect(() => {
+    setProductsPage(1)
+  }, [productsQ, productsStore, productsCat])
+  useEffect(() => {
+    setReviewsPage(1)
+  }, [reviewsQ, reviewsStore, reviewsVisibility])
 
   /* ── Actions ── */
 
@@ -1804,7 +1898,13 @@ export function AdminConsole({
                 )}
               </CardContent>
             </Card>
-            <p className="text-xs text-muted-foreground text-center">{stores.length} boutique(s) affichée(s)</p>
+            <Pager
+              page={storesPage}
+              totalPages={Math.max(1, Math.ceil(storesTotal / ADMIN_PAGE_SIZE))}
+              total={storesTotal}
+              loading={storesLoading}
+              onPage={setStoresPage}
+            />
           </TabsContent>
 
           {/* ════ COMMANDES ════ */}
@@ -1978,7 +2078,13 @@ export function AdminConsole({
                 )}
               </CardContent>
             </Card>
-            <p className="text-xs text-muted-foreground text-center">{orders.length} commande(s) affichée(s)</p>
+            <Pager
+              page={ordersPage}
+              totalPages={Math.max(1, Math.ceil(ordersTotal / ADMIN_PAGE_SIZE))}
+              total={ordersTotal}
+              loading={ordersLoading}
+              onPage={setOrdersPage}
+            />
           </TabsContent>
 
           {/* ════ PRODUITS ════ */}
@@ -2134,7 +2240,13 @@ export function AdminConsole({
                 )}
               </CardContent>
             </Card>
-            <p className="text-xs text-muted-foreground text-center">{products.length} produit(s) affiché(s)</p>
+            <Pager
+              page={productsPage}
+              totalPages={Math.max(1, Math.ceil(productsTotal / ADMIN_PAGE_SIZE))}
+              total={productsTotal}
+              loading={productsLoading}
+              onPage={setProductsPage}
+            />
           </TabsContent>
 
           {/* ════ AVIS (V6 — modération globale) ════ */}
@@ -2278,7 +2390,13 @@ export function AdminConsole({
                 )}
               </CardContent>
             </Card>
-            <p className="text-xs text-muted-foreground text-center">{reviews.length} avis affiché(s)</p>
+            <Pager
+              page={reviewsPage}
+              totalPages={Math.max(1, Math.ceil(reviewsTotal / ADMIN_PAGE_SIZE))}
+              total={reviewsTotal}
+              loading={reviewsLoading}
+              onPage={setReviewsPage}
+            />
           </TabsContent>
 
           {/* ════ CROISSANCE (V6 — codes promo & zones de livraison) ════ */}

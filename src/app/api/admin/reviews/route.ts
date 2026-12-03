@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import type { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import { guardAdmin, logAdminAction } from "@/lib/admin"
 
@@ -12,28 +13,40 @@ export async function GET(req: NextRequest) {
     const q = (sp.get("q") || "").toLowerCase().trim()
     const storeId = sp.get("storeId") || ""
     const hidden = sp.get("hidden") || "all" // all | hidden | visible
+    const page = Math.max(1, Math.floor(Number(sp.get("page")) || 1))
+    const pageSize = Math.min(100, Math.max(1, Math.floor(Number(sp.get("pageSize")) || 25)))
 
-    const reviews = await db.review.findMany({
-      include: { store: { select: { name: true, slug: true, logoEmoji: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 300,
-    })
-
-    let list = reviews
-    if (storeId) list = list.filter((r) => r.storeId === storeId)
-    if (hidden === "hidden") list = list.filter((r) => r.hidden)
-    if (hidden === "visible") list = list.filter((r) => !r.hidden)
+    const where: Prisma.ReviewWhereInput = {}
+    if (storeId) where.storeId = storeId
+    if (hidden === "hidden") where.hidden = true
+    if (hidden === "visible") where.hidden = false
     if (q) {
-      list = list.filter(
-        (r) =>
-          r.authorName.toLowerCase().includes(q) ||
-          r.comment.toLowerCase().includes(q) ||
-          r.store.name.toLowerCase().includes(q) ||
-          r.store.slug.toLowerCase().includes(q),
-      )
+      where.OR = [
+        { authorName: { contains: q } },
+        { comment: { contains: q } },
+        { store: { name: { contains: q } } },
+        { store: { slug: { contains: q } } },
+      ]
     }
 
-    return NextResponse.json({ reviews: list, total: list.length })
+    const [total, list] = await Promise.all([
+      db.review.count({ where }),
+      db.review.findMany({
+        where,
+        include: { store: { select: { name: true, slug: true, logoEmoji: true } } },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ])
+
+    return NextResponse.json({
+      reviews: list,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    })
   } catch (e) {
     console.error("GET /api/admin/reviews", e)
     return NextResponse.json({ error: "Erreur serveur." }, { status: 500 })

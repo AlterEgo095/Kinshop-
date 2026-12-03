@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import type { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import { guardAdmin, getAdminUser, logAdminAction } from "@/lib/admin"
 // P4 — le vocabulaire et le graphe de transitions font foi depuis lib/order-workflow
@@ -11,7 +12,9 @@ import {
   type PaymentStatus,
 } from "@/lib/order-workflow"
 
-// GET /api/admin/orders — Toutes les commandes de la plateforme
+// GET /api/admin/orders — Commandes de la plateforme, PAGINÉES côté base.
+// P2 — filtres et pagination exécutés en SQL (count + skip/take) : la réponse
+// reste bornée quel que soit le volume, au lieu d'un scan borné à 300 lignes.
 export async function GET(req: NextRequest) {
   const denied = await guardAdmin(req)
   if (denied) return denied
@@ -22,33 +25,42 @@ export async function GET(req: NextRequest) {
     const status = sp.get("status") || ""
     const pay = sp.get("pay") || ""
     const storeId = sp.get("storeId") || ""
+    const page = Math.max(1, Math.floor(Number(sp.get("page")) || 1))
+    const pageSize = Math.min(100, Math.max(1, Math.floor(Number(sp.get("pageSize")) || 25)))
 
-    const orders = await db.order.findMany({
-      include: { store: { select: { name: true, slug: true, logoEmoji: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 300,
-    })
-
-    let list = orders
-    if (status && ORDER_STATUSES.includes(status as OrderStatus)) {
-      list = list.filter((o) => o.status === status)
-    }
+    const where: Prisma.OrderWhereInput = {}
+    if (status && ORDER_STATUSES.includes(status as OrderStatus)) where.status = status
     // V10 — filtre par statut de paiement (vocabulaire workflow complet)
-    if (pay && PAYMENT_STATUSES.includes(pay as PaymentStatus)) {
-      list = list.filter((o) => o.paymentStatus === pay)
-    }
-    if (storeId) list = list.filter((o) => o.storeId === storeId)
+    if (pay && PAYMENT_STATUSES.includes(pay as PaymentStatus)) where.paymentStatus = pay
+    if (storeId) where.storeId = storeId
     if (q) {
-      list = list.filter(
-        (o) =>
-          o.ref.toLowerCase().includes(q) ||
-          o.customerName.toLowerCase().includes(q) ||
-          o.customerPhone.includes(q.replace(/\D/g, "") || "␀") ||
-          o.store.name.toLowerCase().includes(q),
-      )
+      const digits = q.replace(/\D/g, "")
+      where.OR = [
+        { ref: { contains: q } },
+        { customerName: { contains: q } },
+        { store: { name: { contains: q } } },
+        ...(digits ? [{ customerPhone: { contains: digits } }] : []),
+      ]
     }
 
-    return NextResponse.json({ orders: list, total: list.length })
+    const [total, list] = await Promise.all([
+      db.order.count({ where }),
+      db.order.findMany({
+        where,
+        include: { store: { select: { name: true, slug: true, logoEmoji: true } } },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ])
+
+    return NextResponse.json({
+      orders: list,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    })
   } catch (e) {
     console.error("GET /api/admin/orders", e)
     return NextResponse.json({ error: "Erreur serveur." }, { status: 500 })

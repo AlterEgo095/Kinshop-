@@ -13,11 +13,13 @@
 // Variables : BASE_URL (défaut http://127.0.0.1:3100).
 // Sort en code 1 au premier échec (le CI échoue alors explicitement).
 
+import { randomBytes, scryptSync } from "node:crypto"
 import { PrismaClient } from "@prisma/client"
 
 const BASE = (process.env.BASE_URL || "http://127.0.0.1:3100").replace(/\/$/, "")
 const db = new PrismaClient()
 const slug = `e2e-smoke-${Date.now().toString(36)}`
+let adminUser = null
 
 let checks = 0
 function ok(cond, label) {
@@ -114,8 +116,93 @@ async function main() {
     })
     ok(csrf.status === 403, "POST cross-origin → 403 (middleware CSRF)")
 
+    // 8. Console admin : login réel + pagination serveur des listes
+    const salt = randomBytes(16).toString("hex")
+    const adminPassword = randomBytes(12).toString("hex")
+    const adminEmail = `e2e-admin-${Date.now().toString(36)}@example.test`
+    adminUser = await db.user.create({
+      data: {
+        email: adminEmail,
+        name: "E2E Admin",
+        passwordHash: `s1$${salt}$${scryptSync(adminPassword, salt, 64).toString("hex")}`,
+        role: "admin",
+      },
+    })
+    await db.order.createMany({
+      data: [1, 2, 3].map((i) => ({
+        ref: `E2E-${slug}-${i}`,
+        storeId: store.id,
+        customerName: `Client ${i}`,
+        customerPhone: `+24381000000${i}`,
+        totalUSD: 10,
+        totalFC: 28500,
+      })),
+    })
+
+    const login = await fetch(`${BASE}/api/admin/auth`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: adminEmail, password: adminPassword }),
+    })
+    ok(login.status === 200, "connexion admin → 200")
+    const cookie = (login.headers.get("set-cookie") || "").split(";")[0]
+    ok(cookie.startsWith("kinshop_session="), "cookie de session émis")
+
+    const adminGet = async (path) => {
+      const res = await fetch(`${BASE}${path}`, { headers: { cookie } })
+      return { res, data: await res.json() }
+    }
+
+    const orders1 = await adminGet("/api/admin/orders?page=1&pageSize=2")
+    ok(
+      orders1.res.ok &&
+        orders1.data.orders.length === 2 &&
+        orders1.data.total >= 3 &&
+        orders1.data.totalPages >= 2,
+      "commandes : page 1 bornée à 2 lignes + total exact",
+    )
+    const orders2 = await adminGet("/api/admin/orders?page=2&pageSize=2")
+    ok(orders2.res.ok && orders2.data.page === 2, "commandes : page 2 accessible")
+    const ids = [...orders1.data.orders, ...orders2.data.orders].map((o) => o.id)
+    ok(new Set(ids).size === ids.length, "commandes : aucune ligne répétée entre pages")
+    ok(
+      orders1.data.orders[0].store?.slug === slug,
+      "commandes : la relation boutique est incluse",
+    )
+
+    const storesPage = await adminGet(
+      `/api/admin/stores?page=1&pageSize=10&q=${encodeURIComponent("smoke e2e")}`,
+    )
+    ok(
+      storesPage.res.ok && storesPage.data.total === 1 && storesPage.data.stores[0]?.slug === slug,
+      "boutiques : recherche + pagination côté serveur",
+    )
+
+    const productsPage = await adminGet(
+      `/api/admin/products?page=1&q=${encodeURIComponent("sac smoke")}`,
+    )
+    ok(
+      productsPage.res.ok && productsPage.data.total === 1 && productsPage.data.products[0]?.id === product.id,
+      "produits : recherche paginée",
+    )
+
+    const reviewsPage = await adminGet("/api/admin/reviews?page=1")
+    ok(
+      reviewsPage.res.ok &&
+        Array.isArray(reviewsPage.data.reviews) &&
+        typeof reviewsPage.data.totalPages === "number",
+      "avis : réponse paginée",
+    )
+
+    const outOfRange = await adminGet("/api/admin/orders?page=999&pageSize=2")
+    ok(
+      outOfRange.res.ok && outOfRange.data.orders.length === 0,
+      "page hors plage : liste vide sans erreur",
+    )
+
     console.log(`\n${checks} vérifications E2E réussies.`)
   } finally {
+    if (adminUser) await db.user.delete({ where: { id: adminUser.id } }).catch(() => {})
     await db.store.delete({ where: { id: store.id } }).catch(() => {})
     await db.$disconnect()
   }

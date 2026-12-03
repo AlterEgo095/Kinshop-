@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
+import type { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import { guardAdmin, logAdminAction } from "@/lib/admin"
 import { getConfigValue } from "@/lib/config-registry"
 
-// GET /api/admin/stores — Liste complète des boutiques (avec compteurs & CA)
+// GET /api/admin/stores — Boutiques (compteurs & CA), filtres en SQL.
+// P2 — pagination activée quand `page` est fourni ; sans `page` la réponse
+// reste complète (sélecteurs de filtres de la console).
 export async function GET(req: NextRequest) {
   const denied = await guardAdmin(req)
   if (denied) return denied
@@ -13,33 +16,39 @@ export async function GET(req: NextRequest) {
     const q = (sp.get("q") || "").toLowerCase().trim()
     const status = sp.get("status") || "" // active | suspended
     const premium = sp.get("premium") || "" // yes | no
+    const pageParam = sp.get("page")
+    const page = Math.max(1, Math.floor(Number(pageParam) || 1))
+    const pageSize = Math.min(100, Math.max(1, Math.floor(Number(sp.get("pageSize")) || 25)))
 
-    const stores = await db.store.findMany({
-      include: {
-        _count: { select: { products: true, orders: true } },
-        orders: { select: { totalUSD: true, status: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    })
-
-    let list = stores
+    const where: Prisma.StoreWhereInput = {}
+    if (status === "active" || status === "suspended") where.status = status
+    if (premium === "yes") where.isPremium = true
+    if (premium === "no") where.isPremium = false
     if (q) {
-      list = list.filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.slug.toLowerCase().includes(q) ||
-          s.ownerName.toLowerCase().includes(q) ||
-          s.whatsapp.includes(q.replace(/\D/g, "") || "␀"),
-      )
+      const digits = q.replace(/\D/g, "")
+      where.OR = [
+        { name: { contains: q } },
+        { slug: { contains: q } },
+        { ownerName: { contains: q } },
+        ...(digits ? [{ whatsapp: { contains: digits } }] : []),
+      ]
     }
-    if (status === "active" || status === "suspended") {
-      list = list.filter((s) => s.status === status)
-    }
-    if (premium === "yes") list = list.filter((s) => s.isPremium)
-    if (premium === "no") list = list.filter((s) => !s.isPremium)
+
+    const [total, stores] = await Promise.all([
+      db.store.count({ where }),
+      db.store.findMany({
+        where,
+        include: {
+          _count: { select: { products: true, orders: true } },
+          orders: { select: { totalUSD: true, status: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        ...(pageParam ? { skip: (page - 1) * pageSize, take: pageSize } : {}),
+      }),
+    ])
 
     const now = Date.now()
-    const data = list.map((s) => {
+    const data = stores.map((s) => {
       const revenue = s.orders
         .filter((o) => o.status !== "cancelled")
         .reduce((acc, o) => acc + o.totalUSD, 0)
@@ -56,7 +65,13 @@ export async function GET(req: NextRequest) {
       }
     })
 
-    return NextResponse.json({ stores: data, total: data.length })
+    return NextResponse.json({
+      stores: data,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    })
   } catch (e) {
     console.error("GET /api/admin/stores", e)
     return NextResponse.json({ error: "Erreur serveur." }, { status: 500 })

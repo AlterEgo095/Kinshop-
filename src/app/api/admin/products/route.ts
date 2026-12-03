@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
+import type { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import { guardAdmin, logAdminAction } from "@/lib/admin"
 import { normalizeImages, normalizeSpecs, serializeSpecs, MAX_DESCRIPTION_CHARS } from "@/lib/kinshop"
 
-// GET /api/admin/products — Tous les produits de la plateforme
+// GET /api/admin/products — Produits de la plateforme, PAGINÉS côté base.
+// P2 — filtres + count + skip/take : jamais plus d'une page en mémoire.
 export async function GET(req: NextRequest) {
   const denied = await guardAdmin(req)
   if (denied) return denied
@@ -13,27 +15,38 @@ export async function GET(req: NextRequest) {
     const q = (sp.get("q") || "").toLowerCase().trim()
     const storeId = sp.get("storeId") || ""
     const category = sp.get("category") || ""
+    const page = Math.max(1, Math.floor(Number(sp.get("page")) || 1))
+    const pageSize = Math.min(100, Math.max(1, Math.floor(Number(sp.get("pageSize")) || 25)))
 
-    const products = await db.product.findMany({
-      where: { archivedAt: null },
-      include: { store: { select: { name: true, slug: true, logoEmoji: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 300,
-    })
-
-    let list = products
-    if (storeId) list = list.filter((p) => p.storeId === storeId)
-    if (category) list = list.filter((p) => p.category === category)
+    const where: Prisma.ProductWhereInput = { archivedAt: null }
+    if (storeId) where.storeId = storeId
+    if (category) where.category = category
     if (q) {
-      list = list.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.store.name.toLowerCase().includes(q) ||
-          p.store.slug.toLowerCase().includes(q),
-      )
+      where.OR = [
+        { name: { contains: q } },
+        { store: { name: { contains: q } } },
+        { store: { slug: { contains: q } } },
+      ]
     }
 
-    return NextResponse.json({ products: list, total: list.length })
+    const [total, products] = await Promise.all([
+      db.product.count({ where }),
+      db.product.findMany({
+        where,
+        include: { store: { select: { name: true, slug: true, logoEmoji: true } } },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ])
+
+    return NextResponse.json({
+      products,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    })
   } catch (e) {
     console.error("GET /api/admin/products", e)
     return NextResponse.json({ error: "Erreur serveur." }, { status: 500 })
