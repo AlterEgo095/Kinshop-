@@ -83,7 +83,7 @@ export function LangSwitch() {
           aria-pressed={lang === l}
           aria-label={l === "fr" ? "Français" : "English"}
           className={`px-2.5 py-1 rounded-full transition-colors ${
-            lang === l ? "bg-primary text-white shadow-sm" : "text-muted-foreground hover:text-foreground"
+            lang === l ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           {l.toUpperCase()}

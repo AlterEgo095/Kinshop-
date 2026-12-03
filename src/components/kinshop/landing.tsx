@@ -3,6 +3,7 @@
 import Image from "next/image"
 import { motion } from "framer-motion"
 import {
+  Crown,
   ShoppingBag,
   MessageCircle,
   ArrowRight,
@@ -21,9 +22,6 @@ import {
   LogIn,
   LogOut,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import {
   Accordion,
   AccordionContent,
@@ -54,6 +52,12 @@ interface LandingProps {
   config?: PublicConfig
 }
 
+const reveal = {
+  initial: { opacity: 0, y: 22 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: "-60px" },
+}
+
 export function Landing(props: LandingProps) {
   // Vague 2 i18n : le choix FR/EN vit dans un contexte client (cookie kinshop_lang) ;
   // le rendu serveur initial reste en français (zéro mismatch d'hydratation).
@@ -74,61 +78,62 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
   const supportWhatsapp = configStr(config, "general.supportWhatsapp")
   const premiumPrice = configNum(config, "plan.premium.priceUSD") || 3
   const activePayments = [
-    { id: "mpesa", label: configStr(config, "payment.mpesa.label") || "M-Pesa", cls: "border-2 border-red-500/60 text-red-600 font-semibold" },
-    { id: "airtel", label: configStr(config, "payment.airtel.label") || "Airtel Money", cls: "border-2 border-red-600/60 text-red-700 font-semibold" },
-    { id: "orange", label: configStr(config, "payment.orange.label") || "Orange Money", cls: "border-2 border-orange-500/60 text-orange-600 font-semibold" },
-    { id: "cash", label: configStr(config, "payment.cash.label") || tr("pay.cash"), cls: "font-semibold" },
+    { id: "mpesa", label: configStr(config, "payment.mpesa.label") || "M-Pesa", cls: "border-red-500/50 bg-red-500/10 text-red-300" },
+    { id: "airtel", label: configStr(config, "payment.airtel.label") || "Airtel Money", cls: "border-red-600/50 bg-red-600/10 text-red-300" },
+    { id: "orange", label: configStr(config, "payment.orange.label") || "Orange Money", cls: "border-orange-500/50 bg-orange-500/10 text-orange-300" },
+    { id: "cash", label: configStr(config, "payment.cash.label") || tr("pay.cash"), cls: "border-primary/30 bg-primary/10 text-gold-200" },
   ].filter((p) => config[`payment.${p.id}.enabled`] !== false)
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="brand-night min-h-screen flex flex-col">
       {/* Bandeau d'annonce globale (console admin) */}
       {announcement && (
-        <div className="bg-amber-100 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 text-center font-medium">
+        <div className="bg-primary/10 border-b border-primary/25 text-gold-100 text-sm px-4 py-2.5 text-center font-medium">
           📣 {announcement}
         </div>
       )}
+
       {/* Header sticky */}
-      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-primary/15 bg-[#0a0a0b]/80 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white text-lg shadow-md">
-              🛍️
-            </div>
-            <span className="font-bold text-xl tracking-tight">
-              Kin<span className="text-primary">Shop</span>
+          <a href="#top" className="flex items-center gap-2.5 group">
+            <span className="crown-tile w-9 h-9 rounded-xl flex items-center justify-center">
+              <Crown className="w-5 h-5" strokeWidth={1.8} />
             </span>
-          </div>
-          <nav className="hidden md:flex items-center gap-6 text-sm text-muted-foreground">
-            <a href="#comment" className="hover:text-foreground transition-colors">{tr("nav.how")}</a>
-            <a href="#fonctions" className="hover:text-foreground transition-colors">{tr("nav.features")}</a>
-            <a href="#tarifs" className="hover:text-foreground transition-colors">{tr("nav.pricing")}</a>
+            <span className="font-display text-xl tracking-[0.14em] text-cream">
+              KIN<span className="gold-text">SHOP</span>
+            </span>
+          </a>
+          <nav className="hidden md:flex items-center gap-7 text-sm font-ui">
+            <a href="#comment" className="text-sand hover:text-gold-200 transition-colors">{tr("nav.how")}</a>
+            <a href="#fonctions" className="text-sand hover:text-gold-200 transition-colors">{tr("nav.features")}</a>
+            <a href="#tarifs" className="text-sand hover:text-gold-200 transition-colors">{tr("nav.pricing")}</a>
           </nav>
           <div className="flex items-center gap-2 shrink-0">
             <LangSwitch />
             {user ? (
               <>
                 {userStore && (
-                  <Button variant="outline" size="sm" onClick={() => onOpenDashboard(userStore.slug)} aria-label={tr("hdr.dashboard")} className="px-2 sm:px-3">
-                    <BarChart3 className="w-4 h-4 sm:mr-1" />
+                  <button onClick={() => onOpenDashboard(userStore.slug)} aria-label={tr("hdr.dashboard")} className="btn-outline-gold px-3.5! py-2!">
+                    <BarChart3 className="w-4 h-4" />
                     <span className="hidden sm:inline">{tr("hdr.dashboard")}</span>
-                  </Button>
+                  </button>
                 )}
-                <Button variant="ghost" size="sm" onClick={onLogout} aria-label={tr("hdr.logout")} className="px-2">
+                <button onClick={onLogout} aria-label={tr("hdr.logout")} className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-sand hover:text-gold-200 transition-colors">
                   <LogOut className="w-4 h-4" />
-                  <span className="hidden sm:inline ml-1">{tr("hdr.logout")}</span>
-                </Button>
+                  <span className="hidden sm:inline">{tr("hdr.logout")}</span>
+                </button>
               </>
             ) : (
-              <Button variant="ghost" size="sm" onClick={() => onAuth("login", "dashboard")} className="px-2 sm:px-3">
-                <LogIn className="w-4 h-4 sm:mr-1" />
+              <button onClick={() => onAuth("login", "dashboard")} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sand hover:text-gold-200 transition-colors">
+                <LogIn className="w-4 h-4" />
                 <span className="hidden sm:inline">{tr("hdr.login")}</span>
-              </Button>
+              </button>
             )}
-            <Button size="sm" onClick={userStore ? () => onOpenDashboard(userStore.slug) : onCreateStore} className="shadow-md">
+            <button onClick={userStore ? () => onOpenDashboard(userStore.slug) : onCreateStore} className="btn-gold px-4! py-2.5! text-[11px]!">
               {userStore ? (
                 <>
-                  <BarChart3 className="w-4 h-4 sm:mr-1" />
+                  <BarChart3 className="w-4 h-4" />
                   <span className="hidden sm:inline">{tr("hdr.myShop")}</span>
                 </>
               ) : (
@@ -136,226 +141,207 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
                   {tr("hdr.createShort")}<span className="hidden sm:inline">&nbsp;{tr("hdr.createLong")}</span>
                 </>
               )}
-            </Button>
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1">
+      <main id="top" className="flex-1">
         {/* HERO */}
-        <section className="relative overflow-hidden">
-          <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-primary/10 blur-3xl" />
-          <div className="absolute top-40 -left-24 w-80 h-80 rounded-full bg-amber-300/20 blur-3xl" />
-          <div className="max-w-6xl mx-auto px-4 py-12 md:py-20 grid lg:grid-cols-2 gap-10 items-center relative">
-            <div className="space-y-6">
-              <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-                <Badge variant="secondary" className="px-3 py-1.5 text-sm font-medium gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {tr("hero.badge")}
-                </Badge>
+        <section className="hero-shell overflow-hidden">
+          <div className="hero-grid" aria-hidden="true" />
+          <div className="hero-aura w-[420px] h-[420px] -top-32 -right-24" aria-hidden="true" />
+          <div className="hero-aura w-[300px] h-[300px] bottom-0 -left-24 opacity-60" aria-hidden="true" />
+          <Crown className="pointer-events-none absolute -right-10 top-24 w-[520px] h-[520px] text-primary/[0.04] hidden lg:block" aria-hidden="true" />
+
+          <div className="max-w-6xl mx-auto px-4 py-14 md:py-24 grid lg:grid-cols-2 gap-12 items-center relative">
+            <div className="space-y-7">
+              <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}>
+                <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-2">
+                  <Sparkles className="w-3.5 h-3.5 text-gold-300" />
+                  <span className="eyebrow-gold text-[0.6rem]! tracking-[0.24em]!">{tr("hero.badge")}</span>
+                </span>
               </motion.div>
+
               <motion.h1
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: 0.1 }}
-                className="text-4xl md:text-5xl lg:text-6xl font-extrabold leading-[1.1] tracking-tight"
+                transition={{ duration: 0.5, delay: 0.08 }}
+                className="font-display text-4xl md:text-5xl lg:text-[3.6rem] font-semibold leading-[1.08] text-cream"
               >
                 {tr("hero.h1a")}{" "}
-                <span className="text-primary">{tr("hero.h1b")}</span> {tr("hero.h1c")}
+                <span className="gold-text">{tr("hero.h1b")}</span>{" "}
+                {tr("hero.h1c")}
               </motion.h1>
+
               <motion.p
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: 0.2 }}
-                className="text-lg text-muted-foreground max-w-xl"
+                transition={{ duration: 0.45, delay: 0.16 }}
+                className="text-lg text-sand max-w-xl leading-relaxed"
               >
                 {tr("hero.p1")}
-                <strong>M-Pesa</strong>{tr("hero.sep")}
-                <strong>Airtel Money</strong>{tr("hero.or")}{" "}
-                <strong>Orange Money</strong>
+                <strong className="text-cream">M-Pesa</strong>{tr("hero.sep")}
+                <strong className="text-cream">Airtel Money</strong>{tr("hero.or")}{" "}
+                <strong className="text-cream">Orange Money</strong>
                 {tr("hero.pEnd")}
               </motion.p>
+
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: 0.3 }}
+                transition={{ duration: 0.45, delay: 0.24 }}
                 className="flex flex-col sm:flex-row gap-3"
               >
-                <Button size="lg" onClick={userStore ? () => onOpenDashboard(userStore.slug) : onCreateStore} className="text-base h-12 shadow-lg shadow-primary/25">
-                  <Store className="w-5 h-5 mr-2" />
+                <button onClick={userStore ? () => onOpenDashboard(userStore.slug) : onCreateStore} className="btn-gold text-xs!">
+                  <Store className="w-4 h-4" />
                   {userStore ? tr("cta.manage") : tr("cta.createFree")}
-                </Button>
+                </button>
                 {demoEnabled && (
-                  <Button size="lg" variant="outline" onClick={onDemo} className="text-base h-12">
-                    <Eye className="w-5 h-5 mr-2" />
+                  <button onClick={onDemo} className="btn-outline-gold text-xs!">
+                    <Eye className="w-4 h-4" />
                     {tr("cta.demo")}
-                  </Button>
+                  </button>
                 )}
               </motion.div>
+
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.5, delay: 0.45 }}
-                className="flex flex-wrap gap-x-8 gap-y-3 pt-2"
+                transition={{ duration: 0.55, delay: 0.36 }}
+                className="flex flex-wrap gap-x-10 gap-y-4 pt-2"
               >
-                <div>
-                  <p className="text-2xl font-bold text-primary">0 FC</p>
-                  <p className="text-xs text-muted-foreground">{tr("stat.create")}</p>
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-primary">5 min</p>
-                  <p className="text-xs text-muted-foreground">{tr("stat.online")}</p>
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-primary">3×</p>
-                  <p className="text-xs text-muted-foreground">{tr("stat.mm")}</p>
-                </div>
+                {([
+                  { v: "0 FC", k: "stat.create" },
+                  { v: "5 min", k: "stat.online" },
+                  { v: "3×", k: "stat.mm" },
+                ] as const).map((s) => (
+                  <div key={s.k}>
+                    <p className="font-display text-2xl font-bold gold-text">{s.v}</p>
+                    <p className="text-xs text-sand">{tr(s.k)}</p>
+                  </div>
+                ))}
               </motion.div>
             </div>
 
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
               className="relative"
             >
-              <div className="rounded-3xl overflow-hidden border shadow-2xl shadow-primary/10">
+              <div className="absolute -inset-6 rounded-[2rem] bg-primary/10 blur-2xl" aria-hidden="true" />
+              <div className="relative rounded-[1.6rem] overflow-hidden border border-primary/25 bg-ink-2 shadow-[0_40px_120px_-50px_rgba(217,169,40,0.55)]">
                 <Image
                   src="/images/hero-kinshop.png"
                   alt={tr("hero.imgAlt")}
                   width={1344}
                   height={768}
                   priority
-                  className="w-full h-auto object-cover"
+                  className="w-full h-auto object-cover [filter:sepia(.22)_saturate(.92)_contrast(1.04)]"
                 />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a0a0b]/30 via-transparent to-primary/[0.05]" aria-hidden="true" />
               </div>
-              <motion.div
-                animate={{ y: [0, -8, 0] }}
-                transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
-                className="absolute -bottom-4 -left-2 md:left-6 bg-white rounded-2xl shadow-xl border px-4 py-3 flex items-center gap-3"
-              >
-                <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center">
-                  <MessageCircle className="w-5 h-5 text-emerald-600" />
+              <div className="float-soft absolute -bottom-5 -left-2 md:left-6 glass-card rounded-2xl! px-4 py-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full gold-tile">
+                  <MessageCircle className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold">{tr("float.order")}</p>
-                  <p className="text-xs text-muted-foreground">2 × Pagne wax • 68 400 FC</p>
+                  <p className="text-sm font-semibold text-cream">{tr("float.order")}</p>
+                  <p className="text-xs text-sand">2 × Pagne wax • 68 400 FC</p>
                 </div>
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 ml-1" />
-              </motion.div>
+                <CheckCircle2 className="w-5 h-5 text-gold-300 ml-1" />
+              </div>
             </motion.div>
           </div>
         </section>
 
+        {/* Bandeau slogan — marquee */}
+        <div className="border-y border-primary/15 bg-[#0b0a07] marquee">
+          <div className="marquee-track py-3" aria-hidden="true">
+            {[0, 1].map((dup) => (
+              <div key={dup} className="flex shrink-0">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <span key={i} className="flex items-center gap-6 px-6 font-ui text-[0.7rem] font-semibold uppercase tracking-[0.42em] text-gold-500/80">
+                    Meilleur qu&apos;hier
+                    <span className="text-gold-400/60">✦</span>
+                    KinShop
+                    <span className="text-gold-400/60">✦</span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Paiements */}
-        <section className="border-y bg-muted/40">
+        <section className="border-b border-primary/10 bg-[#0c0b09]">
           <div className="max-w-6xl mx-auto px-4 py-6 flex flex-wrap items-center justify-center gap-3">
-            <span className="text-sm text-muted-foreground mr-2">{tr("pay.accept")}</span>
+            <span className="text-sm text-sand mr-2">{tr("pay.accept")}</span>
             {activePayments.map((p) => (
-              <Badge key={p.id} variant="outline" className={`px-4 py-1.5 text-sm ${p.cls}`}>
+              <span key={p.id} className={`px-4 py-1.5 rounded-full text-sm font-ui font-medium border ${p.cls}`}>
                 {p.label}
-              </Badge>
+              </span>
             ))}
           </div>
         </section>
 
         {/* Problème → Solution */}
         <section className="max-w-6xl mx-auto px-4 py-16 md:py-24">
-          <div className="text-center space-y-3 mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight">
+          <div className="text-center space-y-4 mb-12">
+            <p className="eyebrow-gold">Le problème</p>
+            <h2 className="font-display text-3xl md:text-4xl font-semibold text-cream">
               {tr("pb.title")}
             </h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">{tr("pb.body")}</p>
+            <p className="text-sand max-w-2xl mx-auto">{tr("pb.body")}</p>
           </div>
           <div className="grid md:grid-cols-3 gap-5">
             {[
-              {
-                before: tr("pb.b1"),
-                after: tr("pb.a1"),
-                icon: <Package className="w-6 h-6" />,
-              },
-              {
-                before: tr("pb.b2"),
-                after: tr("pb.a2"),
-                icon: <ShoppingBag className="w-6 h-6" />,
-              },
-              {
-                before: tr("pb.b3"),
-                after: tr("pb.a3"),
-                icon: <Coins className="w-6 h-6" />,
-              },
+              { before: tr("pb.b1"), after: tr("pb.a1"), icon: <Package className="w-6 h-6" /> },
+              { before: tr("pb.b2"), after: tr("pb.a2"), icon: <ShoppingBag className="w-6 h-6" /> },
+              { before: tr("pb.b3"), after: tr("pb.a3"), icon: <Coins className="w-6 h-6" /> },
             ].map((item, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: i * 0.1 }}
-              >
-                <Card className="h-full border-2 hover:border-primary/40 transition-colors">
-                  <CardContent className="p-6 space-y-4">
-                    <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                      {item.icon}
-                    </div>
-                    <div className="space-y-2 text-sm">
-                      <p className="text-muted-foreground line-through decoration-red-400">{item.before}</p>
-                      <p className="font-semibold text-foreground flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-                        {item.after}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
+              <motion.div key={i} {...reveal} transition={{ duration: 0.45, delay: i * 0.08 }}>
+                <div className="glass-card h-full p-6 space-y-5">
+                  <div className="w-12 h-12 gold-tile">{item.icon}</div>
+                  <div className="space-y-2 text-sm">
+                    <p className="text-sand/70 line-through decoration-red-500/60">{item.before}</p>
+                    <p className="font-semibold text-cream flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-gold-300 mt-0.5 shrink-0" />
+                      {item.after}
+                    </p>
+                  </div>
+                </div>
               </motion.div>
             ))}
           </div>
         </section>
 
         {/* Comment ça marche */}
-        <section id="comment" className="bg-muted/40 border-y">
+        <section id="comment" className="border-y border-primary/10 bg-[#0b0a08]">
           <div className="max-w-6xl mx-auto px-4 py-16 md:py-24">
-            <div className="text-center space-y-3 mb-12">
-              <Badge className="px-3 py-1">{tr("how.badge")}</Badge>
-              <h2 className="text-3xl md:text-4xl font-bold tracking-tight">{tr("how.title")}</h2>
+            <div className="text-center space-y-4 mb-12">
+              <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-1.5 eyebrow-gold text-[0.64rem]!">
+                {tr("how.badge")}
+              </span>
+              <h2 className="font-display text-3xl md:text-4xl font-semibold text-cream">{tr("how.title")}</h2>
             </div>
             <div className="grid md:grid-cols-3 gap-6">
               {[
-                {
-                  step: 1,
-                  title: tr("how.s1t"),
-                  desc: tr("how.s1d"),
-                  icon: <Store className="w-7 h-7" />,
-                },
-                {
-                  step: 2,
-                  title: tr("how.s2t"),
-                  desc: tr("how.s2d"),
-                  icon: <Package className="w-7 h-7" />,
-                },
-                {
-                  step: 3,
-                  title: tr("how.s3t"),
-                  desc: tr("how.s3d"),
-                  icon: <Share2 className="w-7 h-7" />,
-                },
+                { step: 1, title: tr("how.s1t"), desc: tr("how.s1d"), icon: <Store className="w-7 h-7" /> },
+                { step: 2, title: tr("how.s2t"), desc: tr("how.s2d"), icon: <Package className="w-7 h-7" /> },
+                { step: 3, title: tr("how.s3t"), desc: tr("how.s3d"), icon: <Share2 className="w-7 h-7" /> },
               ].map((s, i) => (
-                <motion.div
-                  key={s.step}
-                  initial={{ opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.4, delay: i * 0.12 }}
-                  className="relative bg-white rounded-3xl border-2 p-7 shadow-sm"
-                >
-                  <div className="absolute -top-4 left-6 w-9 h-9 rounded-full bg-primary text-white font-bold flex items-center justify-center shadow-md">
-                    {s.step}
-                  </div>
-                  <div className="pt-4 space-y-3">
-                    <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                      {s.icon}
+                <motion.div key={s.step} {...reveal} transition={{ duration: 0.45, delay: i * 0.1 }}>
+                  <div className="glass-card relative h-full p-7">
+                    <span className="font-display absolute right-5 top-3 text-6xl font-extrabold gold-text opacity-25 select-none" aria-hidden="true">
+                      0{s.step}
+                    </span>
+                    <div className="pt-2 space-y-4 relative">
+                      <div className="w-14 h-14 gold-tile">{s.icon}</div>
+                      <h3 className="font-display text-xl font-semibold text-cream">{s.title}</h3>
+                      <p className="text-sm text-sand">{s.desc}</p>
                     </div>
-                    <h3 className="font-bold text-lg">{s.title}</h3>
-                    <p className="text-sm text-muted-foreground">{s.desc}</p>
                   </div>
                 </motion.div>
               ))}
@@ -365,9 +351,10 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
 
         {/* Fonctionnalités */}
         <section id="fonctions" className="max-w-6xl mx-auto px-4 py-16 md:py-24">
-          <div className="text-center space-y-3 mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight">{tr("ft.title")}</h2>
-            <p className="text-muted-foreground">{tr("ft.sub")}</p>
+          <div className="text-center space-y-4 mb-12">
+            <p className="eyebrow-gold">Fonctionnalités</p>
+            <h2 className="font-display text-3xl md:text-4xl font-semibold text-cream">{tr("ft.title")}</h2>
+            <p className="text-sand">{tr("ft.sub")}</p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {[
@@ -378,24 +365,14 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
               { icon: <BarChart3 className="w-5 h-5" />, title: tr("ft.f5t"), desc: tr("ft.f5d") },
               { icon: <Share2 className="w-5 h-5" />, title: tr("ft.f6t"), desc: tr("ft.f6d") },
             ].map((f, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.35, delay: i * 0.06 }}
-              >
-                <Card className="h-full hover:shadow-md transition-shadow">
-                  <CardContent className="p-5 flex gap-4">
-                    <div className="w-10 h-10 shrink-0 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                      {f.icon}
-                    </div>
-                    <div>
-                      <h3 className="font-semibold mb-1">{f.title}</h3>
-                      <p className="text-sm text-muted-foreground">{f.desc}</p>
-                    </div>
-                  </CardContent>
-                </Card>
+              <motion.div key={i} {...reveal} transition={{ duration: 0.4, delay: i * 0.06 }}>
+                <div className="glass-card h-full p-5 flex gap-4">
+                  <div className="w-10 h-10 shrink-0 gold-tile">{f.icon}</div>
+                  <div>
+                    <h3 className="font-semibold text-cream mb-1">{f.title}</h3>
+                    <p className="text-sm text-sand">{f.desc}</p>
+                  </div>
+                </div>
               </motion.div>
             ))}
           </div>
@@ -406,111 +383,92 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
 
         {/* Démo (masquée si fonctionnalité désactivée par l'admin) */}
         {demoEnabled && (
-        <section className="max-w-6xl mx-auto px-4 pb-16 md:pb-24">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.4 }}
-          >
-            <Card className="overflow-hidden border-2 border-primary/30 bg-gradient-to-br from-emerald-50 to-amber-50">
-              <CardContent className="p-8 md:p-10 flex flex-col md:flex-row items-center gap-8">
+          <section className="max-w-6xl mx-auto px-4 pb-16 md:pb-24">
+            <motion.div {...reveal} transition={{ duration: 0.45 }}>
+              <div className="glass-card overflow-hidden p-8 md:p-10 flex flex-col md:flex-row items-center gap-8 !border-primary/30!">
                 <div className="text-7xl">🥑</div>
                 <div className="flex-1 text-center md:text-left space-y-2">
-                  <h3 className="text-2xl font-bold">{tr("demo.title")}</h3>
-                  <p className="text-muted-foreground">{tr("demo.body")}</p>
+                  <h3 className="font-display text-2xl font-semibold text-cream">{tr("demo.title")}</h3>
+                  <p className="text-sand">{tr("demo.body")}</p>
                 </div>
-                <Button size="lg" onClick={onDemo} className="shrink-0">
+                <button onClick={onDemo} className="btn-gold shrink-0 text-xs!">
                   {tr("demo.cta")}
-                  <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
-              </CardContent>
-            </Card>
-          </motion.div>
-        </section>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.div>
+          </section>
         )}
 
         {/* Outils gratuits (V3) */}
         <section className="max-w-6xl mx-auto px-4 pb-16 md:pb-24">
-          <div className="text-center space-y-3 mb-10">
-            <Badge variant="secondary" className="px-3 py-1.5 gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              {tr("tools.badge")}
-            </Badge>
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight">{tr("tools.title")}</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">{tr("tools.body")}</p>
+          <div className="text-center space-y-4 mb-10">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-gold-300" />
+              <span className="eyebrow-gold text-[0.64rem]!">{tr("tools.badge")}</span>
+            </span>
+            <h2 className="font-display text-3xl md:text-4xl font-semibold text-cream">{tr("tools.title")}</h2>
+            <p className="text-sand max-w-2xl mx-auto">{tr("tools.body")}</p>
           </div>
           <div className="grid md:grid-cols-2 gap-5">
             {cvEnabled && (
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4 }}
-            >
-              <Card className="h-full border-2 border-emerald-200 hover:border-emerald-400 transition-colors">
-                <CardContent className="p-6 md:p-8 space-y-4">
+              <motion.div {...reveal} transition={{ duration: 0.45 }}>
+                <div className="glass-card h-full p-6 md:p-8 space-y-4">
                   <div className="flex items-center justify-between">
-                    <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                    <div className="w-14 h-14 gold-tile">
                       <FileText className="w-7 h-7" />
                     </div>
-                    <Badge className="bg-amber-400 hover:bg-amber-400 text-amber-950">{tr("cv.free")}</Badge>
+                    <span className="rounded-full bg-primary/15 border border-primary/40 px-3 py-1 text-[11px] font-ui font-semibold uppercase tracking-wider text-gold-200">
+                      {tr("cv.free")}
+                    </span>
                   </div>
-                  <h3 className="text-xl font-bold">CV Express RDC 🇨🇩</h3>
-                  <p className="text-sm text-muted-foreground">{tr("cv.body")}</p>
-                  <ul className="text-sm space-y-1.5 text-foreground/90">
-                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-primary shrink-0" /> {tr("cv.li1")}</li>
-                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-primary shrink-0" /> {tr("cv.li2")}</li>
-                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-primary shrink-0" /> {tr("cv.li3")}</li>
+                  <h3 className="text-xl font-display font-semibold text-cream">CV Express RDC 🇨🇩</h3>
+                  <p className="text-sm text-sand">{tr("cv.body")}</p>
+                  <ul className="text-sm space-y-1.5 text-cream/90">
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-gold-300 shrink-0" /> {tr("cv.li1")}</li>
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-gold-300 shrink-0" /> {tr("cv.li2")}</li>
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-gold-300 shrink-0" /> {tr("cv.li3")}</li>
                   </ul>
-                  <Button size="lg" className="w-full sm:w-auto" onClick={onCvExpress}>
-                    <FileText className="w-5 h-5 mr-2" />
+                  <button onClick={onCvExpress} className="btn-gold w-full sm:w-auto text-xs!">
+                    <FileText className="w-4 h-4" />
                     {tr("cv.cta")}
-                  </Button>
-                </CardContent>
-              </Card>
-            </motion.div>
+                  </button>
+                </div>
+              </motion.div>
             )}
             {invoicesEnabled && (
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4, delay: 0.1 }}
-            >
-              <Card className="h-full border-2 border-amber-200 hover:border-amber-400 transition-colors">
-                <CardContent className="p-6 md:p-8 space-y-4">
+              <motion.div {...reveal} transition={{ duration: 0.45, delay: 0.08 }}>
+                <div className="glass-card h-full p-6 md:p-8 space-y-4">
                   <div className="flex items-center justify-between">
-                    <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                    <div className="w-14 h-14 gold-tile">
                       <Receipt className="w-7 h-7" />
                     </div>
-                    <Badge className="bg-emerald-600 hover:bg-emerald-600">{tr("kf.badge")}</Badge>
+                    <span className="rounded-full bg-emerald-500/15 border border-emerald-500/40 px-3 py-1 text-[11px] font-ui font-semibold uppercase tracking-wider text-emerald-300">
+                      {tr("kf.badge")}
+                    </span>
                   </div>
-                  <h3 className="text-xl font-bold">KinFacture 🧾</h3>
-                  <p className="text-sm text-muted-foreground">{tr("kf.body")}</p>
-                  <ul className="text-sm space-y-1.5 text-foreground/90">
-                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-primary shrink-0" /> {tr("kf.li1")}</li>
-                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-primary shrink-0" /> {tr("kf.li2")}</li>
-                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-primary shrink-0" /> {tr("kf.li3")}</li>
+                  <h3 className="text-xl font-display font-semibold text-cream">KinFacture 🧾</h3>
+                  <p className="text-sm text-sand">{tr("kf.body")}</p>
+                  <ul className="text-sm space-y-1.5 text-cream/90">
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-gold-300 shrink-0" /> {tr("kf.li1")}</li>
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-gold-300 shrink-0" /> {tr("kf.li2")}</li>
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-gold-300 shrink-0" /> {tr("kf.li3")}</li>
                   </ul>
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="w-full sm:w-auto border-amber-300 hover:bg-amber-50"
+                  <button
                     onClick={() => (userStore ? onOpenDashboard(userStore.slug) : onCreateStore())}
+                    className="btn-outline-gold w-full sm:w-auto text-xs!"
                   >
-                    <Receipt className="w-5 h-5 mr-2" />
+                    <Receipt className="w-4 h-4" />
                     {userStore ? tr("kf.ctaIn") : tr("kf.ctaCreate")}
-                  </Button>
-                </CardContent>
-              </Card>
-            </motion.div>
+                  </button>
+                </div>
+              </motion.div>
             )}
           </div>
         </section>
 
         {/* Témoignages */}
-        <section className="bg-muted/40 border-y">
+        <section className="border-y border-primary/10 bg-[#0b0a08]">
           <div className="max-w-6xl mx-auto px-4 py-16">
             <div className="grid md:grid-cols-3 gap-5">
               {[
@@ -518,25 +476,17 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
                 { name: "Jean-Marc", shop: "JM Électronique, Limete", text: tr("tm2") },
                 { name: "Chantal", shop: "Beauty Zen, Ngaliema", text: tr("tm3") },
               ].map((t, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 14 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.35, delay: i * 0.1 }}
-                >
-                  <Card className="h-full">
-                    <CardContent className="p-6 space-y-4">
-                      <div className="flex gap-1 text-amber-500 text-lg">★★★★★</div>
-                      <p className="text-sm italic text-foreground/90">{tr("tm.open")}{t.text}{tr("tm.close")}</p>
-                      <div>
-                        <p className="font-semibold text-sm">{t.name}</p>
-                        <p className="text-xs text-muted-foreground flex items-center gap-1">
-                          <MapPin className="w-3 h-3" /> {t.shop}
-                        </p>
-                      </div>
-                    </CardContent>
-                  </Card>
+                <motion.div key={i} {...reveal} transition={{ duration: 0.4, delay: i * 0.08 }}>
+                  <div className="glass-card h-full p-6 space-y-4">
+                    <div className="flex gap-1 text-gold-300 text-lg">★★★★★</div>
+                    <p className="text-sm italic text-cream/90">{tr("tm.open")}{t.text}{tr("tm.close")}</p>
+                    <div>
+                      <p className="font-semibold text-sm text-cream">{t.name}</p>
+                      <p className="text-xs text-sand flex items-center gap-1">
+                        <MapPin className="w-3 h-3" /> {t.shop}
+                      </p>
+                    </div>
+                  </div>
                 </motion.div>
               ))}
             </div>
@@ -545,34 +495,23 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
 
         {/* Tarifs / FAQ */}
         <section id="tarifs" className="max-w-3xl mx-auto px-4 py-16 md:py-24">
-          <div className="text-center space-y-3 mb-10">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight">{tr("faq.title")}</h2>
-            <p className="text-muted-foreground">{tr("faq.sub")}</p>
+          <div className="text-center space-y-4 mb-10">
+            <p className="eyebrow-gold">Questions fréquentes</p>
+            <h2 className="font-display text-3xl md:text-4xl font-semibold text-cream">{tr("faq.title")}</h2>
+            <p className="text-sand">{tr("faq.sub")}</p>
           </div>
           <Accordion type="single" collapsible className="space-y-3">
             {[
-              {
-                q: tr("faq.q1"),
-                a: tr("faq.a1").replace("{price}", String(premiumPrice)),
-              },
-              {
-                q: tr("faq.q2"),
-                a: tr("faq.a2"),
-              },
-              {
-                q: tr("faq.q3"),
-                a: tr("faq.a3"),
-              },
-              {
-                q: tr("faq.q4"),
-                a: tr("faq.a4"),
-              },
+              { q: tr("faq.q1"), a: tr("faq.a1").replace("{price}", String(premiumPrice)) },
+              { q: tr("faq.q2"), a: tr("faq.a2") },
+              { q: tr("faq.q3"), a: tr("faq.a3") },
+              { q: tr("faq.q4"), a: tr("faq.a4") },
             ].map((f, i) => (
-              <AccordionItem key={i} value={`item-${i}`} className="border-2 rounded-2xl px-5">
-                <AccordionTrigger className="font-semibold text-base hover:no-underline">
+              <AccordionItem key={i} value={`item-${i}`} className="glass-card !border-primary/15 rounded-2xl px-5">
+                <AccordionTrigger className="font-semibold text-base text-cream hover:no-underline">
                   {f.q}
                 </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pb-4">
+                <AccordionContent className="text-sand pb-4">
                   {f.a}
                 </AccordionContent>
               </AccordionItem>
@@ -582,26 +521,33 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
 
         {/* CTA final */}
         <section className="max-w-6xl mx-auto px-4 pb-16">
-          <div className="rounded-3xl bg-gradient-to-br from-emerald-700 via-emerald-600 to-emerald-500 text-white p-10 md:p-14 text-center space-y-5 shadow-xl relative overflow-hidden">
-            <div className="absolute -top-10 -right-10 w-48 h-48 rounded-full bg-amber-300/20 blur-2xl" />
-            <h2 className="text-3xl md:text-4xl font-bold relative">{tr("ctaF.title")}</h2>
-            <p className="text-emerald-50/90 max-w-xl mx-auto relative">{tr("ctaF.body")}</p>
-            <Button size="lg" variant="secondary" onClick={onCreateStore} className="text-base h-12 relative shadow-lg">
-              <Store className="w-5 h-5 mr-2" />
+          <div className="cta-gold rounded-[1.75rem] p-10 md:p-14 text-center space-y-5 relative">
+            <div className="absolute -top-10 -right-10 w-56 h-56 rounded-full bg-white/25 blur-3xl" aria-hidden="true" />
+            <h2 className="font-display text-3xl md:text-4xl font-bold relative">{tr("ctaF.title")}</h2>
+            <p className="text-[#3a2a08]/90 max-w-xl mx-auto relative font-medium">{tr("ctaF.body")}</p>
+            <button
+              onClick={onCreateStore}
+              className="relative inline-flex items-center justify-center gap-2 rounded-full bg-[#141006] px-7 py-3.5 font-ui text-xs font-bold uppercase tracking-[0.12em] text-gold-200 shadow-xl transition-colors hover:bg-[#1e170a]"
+            >
+              <Store className="w-5 h-5" />
               {tr("ctaF.btn")}
-            </Button>
+            </button>
           </div>
         </section>
       </main>
 
       {/* Footer sticky */}
-      <footer className="mt-auto border-t bg-muted/30">
-        <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white text-sm">🛍️</div>
-            <span className="font-bold">Kin<span className="text-primary">Shop</span></span>
+      <footer className="mt-auto border-t border-primary/15 bg-[#080807]">
+        <div className="max-w-6xl mx-auto px-4 py-9 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <span className="crown-tile w-8 h-8 rounded-lg flex items-center justify-center">
+              <Crown className="w-4 h-4" strokeWidth={1.8} />
+            </span>
+            <span className="font-display tracking-[0.14em] text-cream">
+              KIN<span className="gold-text">SHOP</span>
+            </span>
           </div>
-          <p className="text-sm text-muted-foreground text-center">
+          <p className="text-sm text-sand text-center">
             {footerTagline || tr("footer.tagline")}
           </p>
           <div className="flex flex-col items-center sm:items-end gap-1">
@@ -610,16 +556,15 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
                 href={buildWhatsAppLink(supportWhatsapp, tr("footer.waMsg"))}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm font-medium text-primary hover:underline"
+                className="text-sm font-medium text-gold-300 hover:text-gold-100 transition-colors"
               >
                 💬 {tr("footer.support")} {formatPhoneDisplay(supportWhatsapp)}
               </a>
             )}
-            <p className="text-xs text-muted-foreground">{tr("footer.copy")}</p>
+            <p className="text-xs text-sand/80">{tr("footer.copy")}</p>
           </div>
         </div>
       </footer>
     </div>
   )
 }
-
