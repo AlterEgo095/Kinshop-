@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Copy,
   Crown,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
@@ -386,6 +387,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   const [invCreating, setInvCreating] = useState(false)
   // P4 — annulation tracée d'une facture émise (motif obligatoire, jamais de suppression)
   const [invCancel, setInvCancel] = useState<InvoiceData | null>(null)
+  const [invCancelTo, setInvCancelTo] = useState<"cancelled" | "credited">("cancelled")
   const [invCancelReason, setInvCancelReason] = useState("")
   const [invCancelling, setInvCancelling] = useState(false)
 
@@ -609,7 +611,54 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     }
   }
 
-  // Export CSV (séparateur « ; » + BOM : ouverture directe dans Excel FR).
+  // Export CSV des commandes affichées (mêmes conventions Excel FR que les clients).
+  const exportOrdersCSV = () => {
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
+    const header = [
+      "Référence", "Date", "Client", "Téléphone", "Zone", "Mode", "Statut",
+      "Paiement", "Statut paiement", "Articles", "Total FC", "Total USD",
+      "Remise USD", "Livraison FC", "Code promo", "Note",
+    ]
+    const itemCount = (raw: string) => {
+      try {
+        const list = JSON.parse(raw) as { qty?: number }[]
+        return Array.isArray(list) ? list.reduce((s, it) => s + (Number(it.qty) || 0), 0) : ""
+      } catch {
+        return ""
+      }
+    }
+    const rows = orders.map((o) =>
+      [
+        o.ref,
+        new Date(o.createdAt).toLocaleString("fr-FR"),
+        o.customerName,
+        formatPhoneDisplay(o.customerPhone),
+        o.deliveryZone || o.zone,
+        o.fulfillment === "pickup" ? "Retrait" : "Livraison",
+        ORDER_STATUS_LABELS[o.status] ?? o.status,
+        PAYMENT_LABELS[o.paymentMethod] ?? o.paymentMethod,
+        o.paymentStatus,
+        itemCount(o.items),
+        o.totalFC,
+        o.totalUSD.toFixed(2),
+        o.discountUSD.toFixed(2),
+        o.deliveryFeeFC,
+        o.couponCode,
+        o.note,
+      ]
+        .map(esc)
+        .join(";"),
+    )
+    const csv = "\uFEFF" + [header.map(esc).join(";"), ...rows].join("\r\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `commandes-${slug}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const exportCustomersCSV = () => {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
     const header = [
@@ -1632,7 +1681,9 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           ? `Facture ${inv.number} payée ✅`
           : status === "cancelled"
             ? `Facture ${inv.number} annulée (tracée) 🚫`
-            : `Facture ${inv.number} marquée envoyée 📤`,
+            : status === "credited"
+              ? `Avoir émis pour la facture ${inv.number} 🧾`
+              : `Facture ${inv.number} marquée envoyée 📤`,
       )
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur")
@@ -1644,7 +1695,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     if (invCancelReason.trim().length < 4) return toast.error("Un motif d'au moins 4 caractères est requis (traçabilité).")
     setInvCancelling(true)
     try {
-      await updateInvoiceStatus(invCancel, "cancelled", invCancelReason.trim())
+      await updateInvoiceStatus(invCancel, invCancelTo, invCancelReason.trim())
       setInvCancel(null)
       setInvCancelReason("")
     } finally {
@@ -2191,6 +2242,10 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               </Select>
               <Button variant="outline" onClick={applyOrderFilters}>
                 Filtrer
+              </Button>
+              <Button variant="outline" onClick={exportOrdersCSV} aria-label="Exporter les commandes affichées en CSV">
+                <Download className="w-4 h-4 mr-1" />
+                CSV
               </Button>
               {orderFiltersActive && (
                 <Button variant="ghost" onClick={resetOrderFilters}>
@@ -4283,23 +4338,34 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
         </DialogContent>
       </Dialog>
 
-      {/* P4 — Dialog : annulation tracée d'une facture émise (motif obligatoire) */}
+      {/* P4/P2 — Dialog : annulation ou avoir tracé d'une facture émise (motif obligatoire) */}
       <Dialog open={!!invCancel} onOpenChange={(o) => !o && setInvCancel(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Annuler la facture {invCancel?.number} ?</DialogTitle>
+            <DialogTitle>
+              {invCancelTo === "credited"
+                ? `Émettre un avoir sur la facture ${invCancel?.number} ?`
+                : `Annuler la facture ${invCancel?.number} ?`}
+            </DialogTitle>
             <DialogDescription>
-              Une facture émise n&apos;est jamais supprimée : elle est marquée <strong>ANNULÉE</strong> avec votre motif
-              (traçabilité comptable). Émettez ensuite une nouvelle facture si nécessaire.
+              {invCancelTo === "credited"
+                ? "L'avoir constate la rectification d'une facture déjà payée. Il reste tracé dans l'historique et la facture d'origine est conservée."
+                : "Une facture émise n'est jamais supprimée : elle est marquée ANNULÉE avec votre motif (traçabilité comptable). Émettez ensuite une nouvelle facture si nécessaire."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="inv-cancel-reason">Motif d&apos;annulation (obligatoire)</Label>
+            <Label htmlFor="inv-cancel-reason">
+              {invCancelTo === "credited" ? "Motif de l'avoir (obligatoire)" : "Motif d'annulation (obligatoire)"}
+            </Label>
             <Textarea
               id="inv-cancel-reason"
               value={invCancelReason}
               onChange={(e) => setInvCancelReason(e.target.value)}
-              placeholder="Ex : erreur de saisie du montant, client a annulé la commande…"
+              placeholder={
+                invCancelTo === "credited"
+                  ? "Ex : retour marchandise, erreur de facturation remboursée au client…"
+                  : "Ex : erreur de saisie du montant, client a annulé la commande…"
+              }
               rows={3}
               maxLength={200}
             />
@@ -4309,8 +4375,19 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
             <Button variant="outline" onClick={() => setInvCancel(null)}>
               Retour
             </Button>
-            <Button variant="destructive" onClick={cancelInvoice} disabled={invCancelling || invCancelReason.trim().length < 4}>
-              {invCancelling ? "Annulation…" : "Annuler la facture"}
+            <Button
+              variant={invCancelTo === "credited" ? "default" : "destructive"}
+              className={invCancelTo === "credited" ? "bg-purple-600 hover:bg-purple-700" : undefined}
+              onClick={cancelInvoice}
+              disabled={invCancelling || invCancelReason.trim().length < 4}
+            >
+              {invCancelling
+                ? invCancelTo === "credited"
+                  ? "Émission…"
+                  : "Annulation…"
+                : invCancelTo === "credited"
+                  ? "Émettre l'avoir"
+                  : "Annuler la facture"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -4362,11 +4439,26 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                 variant="outline"
                 className="border-red-300 text-red-700 hover:bg-red-50"
                 onClick={() => {
+                  setInvCancelTo("cancelled")
                   setInvCancel(invPreview)
                   setInvCancelReason("")
                 }}
               >
                 🚫 Annuler (motif requis)
+              </Button>
+            )}
+            {invPreview && invPreview.status === "paid" && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-purple-300 text-purple-700 hover:bg-purple-50"
+                onClick={() => {
+                  setInvCancelTo("credited")
+                  setInvCancel(invPreview)
+                  setInvCancelReason("")
+                }}
+              >
+                🧾 Émettre un avoir
               </Button>
             )}
             {invPreview && (invPreview.status === "paid" || invPreview.status === "cancelled" || invPreview.status === "credited") && (

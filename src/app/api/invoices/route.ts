@@ -18,7 +18,9 @@ import { logAudit } from "@/lib/audit"
 const INVOICE_TRANSITIONS: Record<string, string[]> = {
   draft: ["sent", "cancelled"],
   sent: ["paid", "cancelled"],
-  paid: ["cancelled"],
+  // P2 — avoir : une facture PAYÉE peut être rectifiée par un avoir tracé
+  // (motif obligatoire), au lieu d'une simple annulation.
+  paid: ["cancelled", "credited"],
   cancelled: [],
   credited: [],
 }
@@ -216,16 +218,26 @@ export async function PATCH(req: NextRequest) {
       )
     }
 
-    if (status === "cancelled") {
+    if (status === "cancelled" || status === "credited") {
       if (reason.length < 4) {
         return NextResponse.json(
-          { error: "Un motif d'annulation d'au moins 4 caractères est requis (traçabilité)." },
+          {
+            error:
+              status === "credited"
+                ? "Un motif d'avoir d'au moins 4 caractères est requis (traçabilité)."
+                : "Un motif d'annulation d'au moins 4 caractères est requis (traçabilité).",
+          },
           { status: 400 },
         )
       }
       if (invoice.orderId) {
         return NextResponse.json(
-          { error: "Cette facture est rattachée à une commande : passez par le workflow de la commande (annulation / remboursement) plutôt que d'annuler la facture directement." },
+          {
+            error:
+              status === "credited"
+                ? "Cette facture est rattachée à une commande : émettez un remboursement via le workflow de la commande plutôt qu'un avoir direct."
+                : "Cette facture est rattachée à une commande : passez par le workflow de la commande (annulation / remboursement) plutôt que d'annuler la facture directement.",
+          },
           { status: 400 },
         )
       }
@@ -238,13 +250,16 @@ export async function PATCH(req: NextRequest) {
       // La note d'origine est conservée : le motif s'ajoute en préfixe (trace immuable du document).
       data.note = `[ANNULÉE — motif : ${reason.slice(0, 200)}] ${invoice.note}`.trim().slice(0, 300)
     }
+    if (status === "credited") {
+      data.note = `[AVOIR — motif : ${reason.slice(0, 200)}] ${invoice.note}`.trim().slice(0, 300)
+    }
 
     const updated = await db.invoice.update({ where: { id }, data: { status, ...data } })
 
     await logAudit({
       action: "invoice.status_changed",
       target: `invoice:${invoice.number}`,
-      detail: `${invoice.status} → ${status}${status === "cancelled" ? ` — motif : ${reason.slice(0, 160)}` : ""}`,
+      detail: `${invoice.status} → ${status}${status === "cancelled" ? ` — motif : ${reason.slice(0, 160)}` : ""}${status === "credited" ? ` — avoir, motif : ${reason.slice(0, 160)}` : ""}`,
       actorType: "owner",
       actorId: guard.user.id,
       entityType: "invoice",
