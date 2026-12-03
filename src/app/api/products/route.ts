@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     const quotas = await getPlanQuotas(plan.id)
 
     // ── Quota produits (pré-check UX — la vérification FAIS FOI est atomique ci-dessous) ──
-    const count = await db.product.count({ where: { storeId: store.id } })
+    const count = await db.product.count({ where: { storeId: store.id, archivedAt: null } })
     if (count >= quotas.maxProducts) {
       return quotaExceeded(
         plan.id === "free"
@@ -187,7 +187,7 @@ export async function PATCH(req: NextRequest) {
     if (!id) return NextResponse.json({ error: "id requis." }, { status: 400 })
 
     const product = await db.product.findUnique({ where: { id } })
-    if (!product) return NextResponse.json({ error: "Produit introuvable." }, { status: 404 })
+    if (!product || product.archivedAt) return NextResponse.json({ error: "Produit introuvable." }, { status: 404 })
 
     // La propriété se vérifie depuis la boutique qui possède le produit (serveur),
     // jamais depuis le storeId envoyé par le client.
@@ -292,14 +292,17 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-// DELETE /api/products?id=xxx — Supprimer un produit (V8 : propriétaire uniquement)
+// DELETE /api/products?id=xxx — Retirer un produit (V8 : propriétaire uniquement)
+// P2 — suppression DOUCE : archive + dépublication. Le produit disparaît de la
+// vitrine et libère un emplacement de quota, mais l'historique (commandes,
+// factures) reste cohérent. L'effacement définitif reste réservé à l'admin.
 export async function DELETE(req: NextRequest) {
   try {
     const id = req.nextUrl.searchParams.get("id")
     if (!id) return NextResponse.json({ error: "Paramètre id requis." }, { status: 400 })
 
     const product = await db.product.findUnique({ where: { id } })
-    if (!product) return NextResponse.json({ error: "Produit introuvable." }, { status: 404 })
+    if (!product || product.archivedAt) return NextResponse.json({ ok: true })
 
     const guard = await requireStoreOwner(req, { id: product.storeId })
     if (!guard.ok) return guard.response
@@ -307,7 +310,10 @@ export async function DELETE(req: NextRequest) {
     // Mission abonnement — suppression réservée au plan Premium actif
     if (planOf(guard.store).id !== "premium") return quotaExceeded(DELETE_LOCKED)
 
-    await db.product.delete({ where: { id } })
+    await db.product.update({
+      where: { id },
+      data: { archivedAt: new Date(), published: false },
+    })
     return NextResponse.json({ ok: true })
   } catch (e) {
     console.error("DELETE /api/products", e)

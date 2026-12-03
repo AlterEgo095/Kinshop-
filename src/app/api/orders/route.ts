@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Votre panier est vide." }, { status: 400 })
     }
 
-    const dbProducts = await db.product.findMany({ where: { storeId: store.id } })
+    const dbProducts = await db.product.findMany({ where: { storeId: store.id, archivedAt: null } })
     const map = new Map(dbProducts.map((p) => [p.id, p]))
 
     // Quantité max par article : règle métier paramétrable côté admin

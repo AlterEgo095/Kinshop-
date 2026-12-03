@@ -181,7 +181,7 @@ export async function DELETE(req: NextRequest) {
     const guard = await requireStoreOwner(req, { id: cat.storeId })
     if (!guard.ok) return guard.response
 
-    const productCount = await db.product.count({ where: { storeCategoryId: id } })
+    const productCount = await db.product.count({ where: { storeCategoryId: id, archivedAt: null } })
     await db.storeCategory.delete({ where: { id } })
 
     await logAudit({

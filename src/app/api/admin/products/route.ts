@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
     const category = sp.get("category") || ""
 
     const products = await db.product.findMany({
+      where: { archivedAt: null },
       include: { store: { select: { name: true, slug: true, logoEmoji: true } } },
       orderBy: { createdAt: "desc" },
       take: 300,

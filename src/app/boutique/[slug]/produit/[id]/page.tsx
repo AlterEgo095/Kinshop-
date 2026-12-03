@@ -16,7 +16,7 @@ const DEFAULT_OG = "/og/og-cover.jpg"
 async function loadProduct(slug: string, id: string) {
   try {
     return await db.product.findFirst({
-      where: { id, published: true, store: { slug } },
+      where: { id, published: true, archivedAt: null, store: { slug } },
       select: {
         id: true,
         name: true,

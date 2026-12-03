@@ -130,6 +130,8 @@ export async function GET(req: NextRequest) {
       // les produits orphelins/de boutique inactive sont exclus dès le SQL.
       where: {
         store: { status: "active" },
+        published: true,
+        archivedAt: null,
         // P2 — sous filtre catégorie : produits rattachés à un rayon de la catégorie
         ...(selectedCategory ? { storeCategoryId: { in: catStoreCategoryIds } } : {}),
       },

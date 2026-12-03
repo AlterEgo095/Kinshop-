@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
           isPremium: true, premiumUntil: true, status: true, createdAt: true,
         },
       }),
-      db.product.count(),
+      db.product.count({ where: { archivedAt: null } }),
       db.order.findMany({
         select: {
           totalUSD: true, totalFC: true, status: true, paymentMethod: true, paymentStatus: true,

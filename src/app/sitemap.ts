@@ -43,7 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // boutique active uniquement).
   try {
     const products = await db.product.findMany({
-      where: { published: true, store: { status: "active" } },
+      where: { published: true, archivedAt: null, store: { status: "active" } },
       select: { id: true, updatedAt: true, store: { select: { slug: true } } },
       orderBy: { updatedAt: "desc" },
       take: 5000,

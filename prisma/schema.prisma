@@ -179,10 +179,14 @@ model Product {
   // public (le propriétaire continue de le voir dans son dashboard). La gestion
   // de la publication n'est JAMAIS verrouillée par le plan (gouvernance basique).
   published Boolean  @default(true)
+  // P2 — suppression douce : un produit « supprimé » est archivé (hors vitrine,
+  // hors quotas) au lieu d'être effacé — les commandes historiques le référencent.
+  archivedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([storeCategoryId])
+  @@index([archivedAt])
 }
 
 // V10 — Catégories GLOBALES du marketplace (créées par le Super Admin)

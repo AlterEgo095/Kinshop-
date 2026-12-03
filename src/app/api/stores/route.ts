@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
     const store = await db.store.findUnique({
       where: { slug },
       include: {
-        products: { orderBy: { createdAt: "desc" } },
+        products: { where: { archivedAt: null }, orderBy: { createdAt: "desc" } },
         // P2 — catégories structurées de la boutique (publiques : actives,
         // ordonnées, avec l'icône/nom de la catégorie globale rattachée).
         // Le champ legacy Product.category (texte libre) reste servi tel quel.
