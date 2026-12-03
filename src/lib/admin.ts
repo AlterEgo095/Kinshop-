@@ -64,8 +64,8 @@ export function adminRateLimitedResponse(): NextResponse {
  * est atteinte (→ répondre 429). À n'utiliser QUE sur les routes réservées
  * /api/admin/* — chaque requête non-admin y est suspecte par définition.
  */
-export function noteAdminFailure(req: NextRequest): boolean {
-  return rateLimit(`admin-access:${clientIp(req)}`, ADMIN_MAX_ATTEMPTS, ADMIN_WINDOW_MS)
+export async function noteAdminFailure(req: NextRequest): Promise<boolean> {
+  return await rateLimit(`admin-access:${clientIp(req)}`, ADMIN_MAX_ATTEMPTS, ADMIN_WINDOW_MS)
 }
 
 const ADMIN_MAX_ATTEMPTS = 5
@@ -79,7 +79,7 @@ const ADMIN_WINDOW_MS = 15 * 60 * 1000
 export async function guardAdmin(req: NextRequest): Promise<NextResponse | null> {
   if (await isAdminRequest(req)) return null
   // F-05 : anti brute-force des routes admin (échec = IP suspecte)
-  if (!noteAdminFailure(req)) return adminRateLimitedResponse()
+  if (!(await noteAdminFailure(req))) return adminRateLimitedResponse()
   return adminUnauthorized()
 }
 

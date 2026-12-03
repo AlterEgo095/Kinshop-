@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
 
     // Anti-abus : 40 optimisations / 5 min / utilisateur (montée en masse bloquée,
     // usage normal largement couvert : 5 photos × quelques produits)
-    if (!rateLimit(`img-opt:${user.id}`, 40, 5 * 60 * 1000)) {
+    if (!await rateLimit(`img-opt:${user.id}`, 40, 5 * 60 * 1000)) {
       return NextResponse.json({ error: "Trop de requêtes — réessaie dans quelques minutes." }, { status: 429 })
     }
 

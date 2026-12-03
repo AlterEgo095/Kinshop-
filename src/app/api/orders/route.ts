@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
 
     // P1 — anti-rafale : la création de commande est publique (compte client
     // obligatoire seulement si le flag est actif) → plafond par IP.
-    if (!rateLimit(`order:create:${clientIp(req)}`, 20, 10 * 60 * 1000)) {
+    if (!await rateLimit(`order:create:${clientIp(req)}`, 20, 10 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de tentatives de commande. Réessaie dans quelques minutes." },
         { status: 429, headers: { "Retry-After": "600" } },

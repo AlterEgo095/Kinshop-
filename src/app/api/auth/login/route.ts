@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   try {
     const ip = clientIp(req)
     // Anti brute-force : 60 tentatives / 15 min / IP (tolérant au CGNAT)
-    if (!rateLimit(`login:${ip}`, 60, 15 * 60 * 1000)) {
+    if (!await rateLimit(`login:${ip}`, 60, 15 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de tentatives de connexion. Réessaie dans quelques minutes." },
         { status: 429 },

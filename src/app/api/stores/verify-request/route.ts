@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Anti-abus : 3 demandes / 24 h / compte (ceinture + bretelles)
-    if (!rateLimit(`verify-req:${user.id}`, 3, 24 * 60 * 60 * 1000)) {
+    if (!await rateLimit(`verify-req:${user.id}`, 3, 24 * 60 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de demandes de vérification. Réessaie demain." },
         { status: 429 },

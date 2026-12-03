@@ -52,13 +52,13 @@ export async function POST(req: NextRequest) {
     if (!ref) return NextResponse.json({ error: "Paramètre ref requis." }, { status: 400 })
 
     // Garde anti-rafale IP (avant tout accès DB)
-    if (!rateLimit(`declare:${clientIp(req)}`, 10, 5 * 60 * 1000)) {
+    if (!await rateLimit(`declare:${clientIp(req)}`, 10, 5 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de déclarations. Réessaie dans quelques minutes." },
         { status: 429, headers: { "Retry-After": "300" } },
       )
     }
-    if (!rateLimit(`declare-order:${ref}`, 5, 60 * 60 * 1000)) {
+    if (!await rateLimit(`declare-order:${ref}`, 5, 60 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de déclarations pour cette commande. Réessaie plus tard." },
         { status: 429, headers: { "Retry-After": "600" } },

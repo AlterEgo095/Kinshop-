@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   try {
     // Anti-spam : 30 inscriptions/heure/IP (tolérant au CGNAT des opérateurs mobiles,
     // tout en bloquant un spammeur mono-IP)
-    if (!rateLimit(`register:${clientIp(req)}`, 30, 60 * 60 * 1000)) {
+    if (!await rateLimit(`register:${clientIp(req)}`, 30, 60 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de tentatives d'inscription. Réessaie dans une heure." },
         { status: 429 },

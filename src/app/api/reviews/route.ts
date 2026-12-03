@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Anti-spam avis : 30 avis/heure/IP
-    if (!rateLimit(`review:${clientIp(req)}`, 30, 60 * 60 * 1000)) {
+    if (!await rateLimit(`review:${clientIp(req)}`, 30, 60 * 60 * 1000)) {
       return NextResponse.json({ error: "Trop d'avis envoyés. Réessaie plus tard." }, { status: 429 })
     }
 

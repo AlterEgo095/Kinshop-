@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     const ip = clientIp(req)
     // F7-1 — anti-spam : 60 visites / 5 min / IP (navigation réelle : quelques
     // visites par jour ; au-delà = bot). Réponse 429 explicite.
-    if (!rateLimit(`visit:${ip}`, VISIT_RATE_MAX, VISIT_RATE_WINDOW_MS)) {
+    if (!await rateLimit(`visit:${ip}`, VISIT_RATE_MAX, VISIT_RATE_WINDOW_MS)) {
       return NextResponse.json({ ok: true, counted: false }, { status: 429 })
     }
 

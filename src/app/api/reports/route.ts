@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     const user = await getUserFromRequest(req)
     if (!user) return unauthorized()
 
-    if (!rateLimit(`report:${clientIp(req)}`, 5, 60 * 60_000)) {
+    if (!await rateLimit(`report:${clientIp(req)}`, 5, 60 * 60_000)) {
       return NextResponse.json({ error: "Trop de signalements — réessaie plus tard." }, { status: 429 })
     }
 

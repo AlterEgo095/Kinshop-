@@ -11,7 +11,7 @@ const PAY_STATUS_RATE_WINDOW_MS = 5 * 60 * 1000
 export async function GET(req: NextRequest) {
   try {
     // P7 — garde anti-énumération (avant tout accès DB)
-    if (!rateLimit(`paystatus:${clientIp(req)}`, PAY_STATUS_RATE_MAX, PAY_STATUS_RATE_WINDOW_MS)) {
+    if (!await rateLimit(`paystatus:${clientIp(req)}`, PAY_STATUS_RATE_MAX, PAY_STATUS_RATE_WINDOW_MS)) {
       return NextResponse.json(
         { error: "Trop de requêtes. Réessaie dans quelques minutes." },
         { status: 429, headers: { "Retry-After": "300" } },

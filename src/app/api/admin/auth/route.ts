@@ -58,8 +58,8 @@ export async function POST(req: NextRequest) {
 
     // F-05 : anti brute-force — 5 échecs / 15 min / IP (échec = identifiants
     // invalides ; une connexion réussie ne compte jamais).
-    const failure = () => {
-      if (!noteAdminFailure(req)) return adminRateLimitedResponse()
+    const failure = async () => {
+      if (!(await noteAdminFailure(req))) return adminRateLimitedResponse()
       return NextResponse.json(
         { error: "Identifiants administrateur invalides." },
         { status: 401 },

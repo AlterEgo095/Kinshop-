@@ -28,7 +28,7 @@ const GENERIC_INVALID =
 export async function POST(req: NextRequest) {
   try {
     const ip = clientIp(req)
-    if (!rateLimit(`pwreset:ip:${ip}`, 10, 60 * 60 * 1000)) {
+    if (!await rateLimit(`pwreset:ip:${ip}`, 10, 60 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de tentatives. Réessaie dans quelques minutes." },
         { status: 429 },
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const tokenHash = hashResetToken(token)
 
     // Protection par token (complémentaire) : 10 tentatives / 30 min / token
-    if (!rateLimit(`pwreset:tk:${tokenHash.slice(0, 24)}`, 10, 30 * 60 * 1000)) {
+    if (!await rateLimit(`pwreset:tk:${tokenHash.slice(0, 24)}`, 10, 30 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de tentatives pour ce lien. Demande un nouveau lien de réinitialisation." },
         { status: 429 },

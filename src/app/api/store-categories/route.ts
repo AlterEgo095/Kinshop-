@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     const { store, user } = guard
 
     // Rate limit anti-spam
-    if (!rateLimit(`storecat:${clientIp(req)}`, 20, 15 * 60_000)) {
+    if (!await rateLimit(`storecat:${clientIp(req)}`, 20, 15 * 60_000)) {
       return NextResponse.json({ error: "Trop de tentatives — réessaie dans quelques minutes." }, { status: 429 })
     }
 

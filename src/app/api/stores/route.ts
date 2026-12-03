@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Anti-spam : 3 créations/jour/utilisateur (la règle « 1 boutique » plafonne déjà)
-    if (!rateLimit(`store-create:${user.id}`, 3, 24 * 60 * 60 * 1000)) {
+    if (!await rateLimit(`store-create:${user.id}`, 3, 24 * 60 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de créations de boutique. Réessaie demain." },
         { status: 429 },

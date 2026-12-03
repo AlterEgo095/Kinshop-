@@ -17,7 +17,7 @@ const TRACK_RATE_WINDOW_MS = 5 * 60 * 1000
 export async function GET(req: NextRequest) {
   try {
     // P7 — garde anti-énumération (avant tout accès DB)
-    if (!rateLimit(`track:${clientIp(req)}`, TRACK_RATE_MAX, TRACK_RATE_WINDOW_MS)) {
+    if (!await rateLimit(`track:${clientIp(req)}`, TRACK_RATE_MAX, TRACK_RATE_WINDOW_MS)) {
       return NextResponse.json(
         { error: "Trop de requêtes. Réessaie dans quelques minutes." },
         { status: 429, headers: { "Retry-After": "300" } },

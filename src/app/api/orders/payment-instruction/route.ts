@@ -18,7 +18,7 @@ import { rateLimit, clientIp } from "@/lib/ratelimit"
 
 export async function GET(req: NextRequest) {
   try {
-    if (!rateLimit(`payment-instruction:${clientIp(req)}`, 30, 5 * 60 * 1000)) {
+    if (!await rateLimit(`payment-instruction:${clientIp(req)}`, 30, 5 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Trop de requêtes. Réessaie dans quelques minutes." },
         { status: 429, headers: { "Retry-After": "300" } },

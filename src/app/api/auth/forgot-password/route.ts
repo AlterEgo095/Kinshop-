@@ -7,7 +7,7 @@
 // - Coût CPU égalisé (scrypt factice) pour les emails inconnus : réduit
 //   l'écart temporel observable entre « existe » et « n'existe pas ».
 // - Rate limiting : 5 demandes/h/IP + 3 demandes/h/email (réutilise
-//   l'infrastructure rateLimit() V8 ; mono-instance PM2, cohérent).
+//   l'infrastructure rateLimit (V8) ; mono-instance PM2, cohérent).
 // - Token : 256 bits CSPRNG, seul le SHA-256 est stocké, 60 min, usage unique.
 //   Une nouvelle demande révoque immédiatement les tokens précédents.
 // - Audit : password_reset.* via logAudit — jamais de token brut.
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     const email = String(body?.email || "").trim().toLowerCase()
 
     // Rate limiting (l'échec 429 est lui-même neutre : il ne révèle rien)
-    if (!rateLimit(`pwreq:ip:${ip}`, 5, 60 * 60 * 1000)) {
+    if (!await rateLimit(`pwreq:ip:${ip}`, 5, 60 * 60 * 1000)) {
       return NextResponse.json(
         { message: "Trop de demandes. Réessaie dans quelques minutes." },
         { status: 429 },
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       // Format invalide : réponse générique identique (aucune information divulguée)
       return NextResponse.json({ message: GENERIC_MESSAGE })
     }
-    if (!rateLimit(`pwreq:em:${email}`, 3, 60 * 60 * 1000)) {
+    if (!await rateLimit(`pwreq:em:${email}`, 3, 60 * 60 * 1000)) {
       return NextResponse.json(
         { message: "Trop de demandes pour cette adresse. Réessaie dans quelques minutes." },
         { status: 429 },

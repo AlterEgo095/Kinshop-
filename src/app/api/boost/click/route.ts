@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
 
     const ip = clientIp(req)
     // 1) Anti-bot grossier : 30 clics / 5 min / IP (navigation réelle : ~1-2 clics)
-    if (!rateLimit(`boostclick:${ip}`, 30, 5 * 60 * 1000)) {
+    if (!await rateLimit(`boostclick:${ip}`, 30, 5 * 60 * 1000)) {
       return NextResponse.json({ ok: true })
     }
 
