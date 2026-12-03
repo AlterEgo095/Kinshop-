@@ -341,6 +341,7 @@ export interface ReviewData {
   authorName: string
   rating: number
   comment: string
+  reply?: string
   hidden: boolean
   createdAt: string
 }

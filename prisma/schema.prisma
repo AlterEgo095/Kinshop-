@@ -576,6 +576,7 @@ model Review {
   authorName String
   rating     Int      // 1..5 étoiles
   comment    String   @default("")
+  reply      String   @default("") // P1 — réponse publique du vendeur
   hidden     Boolean  @default(false) // modération vendeur (masquer/restaurer)
   createdAt  DateTime @default(now())
 }

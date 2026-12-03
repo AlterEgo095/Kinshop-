@@ -158,7 +158,7 @@ export function CreateWizard({ onCreated, onCancel, platformRate = DEFAULT_RATE_
 
   const copyLink = async () => {
     if (!createdStore) return
-    const link = `${window.location.origin}/#/boutique/${createdStore.slug}`
+    const link = `${window.location.origin}/boutique/${createdStore.slug}`
     try {
       await navigator.clipboard.writeText(link)
       setCopied(true)
@@ -471,7 +471,7 @@ export function CreateWizard({ onCreated, onCancel, platformRate = DEFAULT_RATE_
               <CardContent className="p-6 space-y-4">
                 <Label>Ton lien de boutique — à coller dans ton statut WhatsApp</Label>
                 <div className="flex gap-2">
-                  <Input readOnly value={`${window.location.origin}/#/boutique/${createdStore.slug}`} className="font-mono text-sm" />
+                  <Input readOnly value={`${window.location.origin}/boutique/${createdStore.slug}`} className="font-mono text-sm" />
                   <Button onClick={copyLink} className="shrink-0">
                     {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4 mr-1" />}
                     {copied ? "Copié !" : "Copier"}

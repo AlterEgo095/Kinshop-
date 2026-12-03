@@ -105,7 +105,9 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// PATCH /api/coupons — Activer / désactiver un code promo (V8 : propriétaire uniquement)
+// PATCH /api/coupons — Modifier un code promo (V8 : propriétaire uniquement)
+// P1 — édition complète : type, valeur, panier minimum et plafond d'utilisations,
+// en plus de l'activation/désactivation historique.
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json()
@@ -118,10 +120,32 @@ export async function PATCH(req: NextRequest) {
     const guard = await requireStoreOwner(req, { id: existing.storeId })
     if (!guard.ok) return guard.response
 
-    const coupon = await db.coupon.update({
-      where: { id },
-      data: { active: typeof body.active === "boolean" ? body.active : !existing.active },
-    })
+    const data: { active?: boolean; type?: string; value?: number; minTotalUSD?: number; maxUses?: number } = {}
+    if (typeof body.active === "boolean") data.active = body.active
+
+    const type = body.type !== undefined ? String(body.type) : existing.type
+    if (body.type !== undefined) {
+      if (type !== "percent" && type !== "fixed") {
+        return NextResponse.json({ error: "Type de remise invalide." }, { status: 400 })
+      }
+      data.type = type
+    }
+    if (body.value !== undefined) {
+      const value = Number(body.value)
+      if (type === "percent" && (!Number.isFinite(value) || value < 1 || value > 90)) {
+        return NextResponse.json({ error: "Pourcentage invalide (1 à 90 %)." }, { status: 400 })
+      }
+      if (type === "fixed" && (!Number.isFinite(value) || value < 0.1 || value > 1000)) {
+        return NextResponse.json({ error: "Montant fixe invalide ($0.10 à $1000)." }, { status: 400 })
+      }
+      data.value = value
+    }
+    if (body.minTotalUSD !== undefined) data.minTotalUSD = Math.max(0, Number(body.minTotalUSD) || 0)
+    if (body.maxUses !== undefined) data.maxUses = Math.max(0, Math.floor(Number(body.maxUses) || 0))
+
+    if (Object.keys(data).length === 0) data.active = !existing.active
+
+    const coupon = await db.coupon.update({ where: { id }, data })
     return NextResponse.json({ coupon })
   } catch (e) {
     console.error("PATCH /api/coupons", e)

@@ -126,9 +126,15 @@ export async function PATCH(req: NextRequest) {
     const guard = await requireStoreOwner(req, { id: existing.storeId })
     if (!guard.ok) return guard.response
 
+    const data: { hidden?: boolean; reply?: string } = {}
+    if (typeof body.hidden === "boolean") data.hidden = body.hidden
+    // P1 — réponse publique du vendeur (affichée sous l'avis sur la vitrine)
+    if (body.reply !== undefined) data.reply = String(body.reply).slice(0, 500)
+    if (Object.keys(data).length === 0) data.hidden = !existing.hidden
+
     const review = await db.review.update({
       where: { id },
-      data: { hidden: typeof body.hidden === "boolean" ? body.hidden : !existing.hidden },
+      data,
     })
     return NextResponse.json({ review })
   } catch (e) {

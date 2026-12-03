@@ -141,6 +141,12 @@ function ReviewItem({ review }: { review: ReviewData }) {
         <Stars n={review.rating} />
       </div>
       {review.comment && <p className="text-sm text-muted-foreground mt-1.5 whitespace-pre-line">{review.comment}</p>}
+      {review.reply && (
+        <div className="mt-2 rounded-lg bg-muted px-3 py-2">
+          <p className="text-[11px] font-bold text-foreground">Réponse du vendeur</p>
+          <p className="text-sm text-muted-foreground whitespace-pre-line">{review.reply}</p>
+        </div>
+      )}
       <p className="text-[11px] text-muted-foreground/70 mt-1.5">{timeAgo(review.createdAt)}</p>
     </div>
   )

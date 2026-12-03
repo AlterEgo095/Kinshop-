@@ -344,6 +344,9 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     }
   }, [planId, config])
 
+  // P1 — produits à réapprovisionner (seuil d'alerte : 3 unités)
+  const lowStockProducts = useMemo(() => products.filter((p) => p.stock <= 3), [products])
+
   // Mission Premium — données des aperçus « avant publication » (rendu vitrine)
   const previewAddData: StorefrontPreviewData = {
     name: pName.trim() || "Nom du produit",
@@ -387,6 +390,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   // LOT 2 — type de la prochaine zone/option (livraison ou point de retrait)
   const [zKind, setZKind] = useState("standard")
   const [zSaving, setZSaving] = useState(false)
+  const [zoneEdit, setZoneEdit] = useState<DeliveryZoneData | null>(null)
 
   const [coupons, setCoupons] = useState<CouponData[]>([])
   const [cCode, setCCode] = useState("")
@@ -395,8 +399,12 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   const [cMin, setCMin] = useState("")
   const [cMaxUses, setCMaxUses] = useState("")
   const [cSaving, setCSaving] = useState(false)
+  const [couponEdit, setCouponEdit] = useState<CouponData | null>(null)
 
   const [reviews, setReviews] = useState<ReviewData[]>([])
+  const [replyTarget, setReplyTarget] = useState<ReviewData | null>(null)
+  const [replyText, setReplyText] = useState("")
+  const [replySaving, setReplySaving] = useState(false)
   const visibleReviews = useMemo(() => reviews.filter((r) => !r.hidden), [reviews])
   const reviewAvg =
     visibleReviews.length > 0
@@ -835,21 +843,33 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     setZSaving(true)
     try {
       const res = await fetch("/api/delivery-zones", {
-        method: "POST",
+        method: zoneEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, name: zName.trim(), feeFC: Number(zFee) || 0, kind: zKind }),
+        body: JSON.stringify(
+          zoneEdit
+            ? { id: zoneEdit.id, name: zName.trim(), feeFC: Number(zFee) || 0, kind: zKind }
+            : { slug, name: zName.trim(), feeFC: Number(zFee) || 0, kind: zKind },
+        ),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Erreur lors de l'ajout de la zone.")
-      toast.success(`Zone ${data.zone.name} ajoutée ✅`)
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'enregistrement de la zone.")
+      toast.success(zoneEdit ? `Zone ${data.zone.name} mise à jour ✅` : `Zone ${data.zone.name} ajoutée ✅`)
       setZName("")
       setZFee("")
+      setZoneEdit(null)
       await loadGrowth()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur inconnue")
     } finally {
       setZSaving(false)
     }
+  }
+
+  const editZone = (z: DeliveryZoneData) => {
+    setZoneEdit(z)
+    setZName(z.name)
+    setZFee(String(z.feeFC))
+    setZKind(z.kind || "standard")
   }
 
   const toggleZone = async (z: DeliveryZoneData) => {
@@ -879,7 +899,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
 
   const addCoupon = async () => {
     const value = Number(cValue)
-    if (!/^[A-Z0-9]{3,16}$/.test(cCode.trim().toUpperCase())) {
+    if (!couponEdit && !/^[A-Z0-9]{3,16}$/.test(cCode.trim().toUpperCase())) {
       return toast.error("Code invalide : 3 à 16 caractères majuscules/chiffres.")
     }
     if (cType === "percent" && (!value || value < 1 || value > 90)) {
@@ -891,29 +911,79 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     setCSaving(true)
     try {
       const res = await fetch("/api/coupons", {
-        method: "POST",
+        method: couponEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slug,
-          code: cCode.trim().toUpperCase(),
-          type: cType,
-          value,
-          minTotalUSD: Number(cMin) || 0,
-          maxUses: Number(cMaxUses) || 0,
-        }),
+        body: JSON.stringify(
+          couponEdit
+            ? {
+                id: couponEdit.id,
+                type: cType,
+                value,
+                minTotalUSD: Number(cMin) || 0,
+                maxUses: Number(cMaxUses) || 0,
+              }
+            : {
+                slug,
+                code: cCode.trim().toUpperCase(),
+                type: cType,
+                value,
+                minTotalUSD: Number(cMin) || 0,
+                maxUses: Number(cMaxUses) || 0,
+              },
+        ),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Erreur lors de la création du code.")
-      toast.success(`Code ${data.coupon.code} créé ✅`)
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'enregistrement du code.")
+      toast.success(couponEdit ? `Code ${data.coupon.code} mis à jour ✅` : `Code ${data.coupon.code} créé ✅`)
       setCCode("")
       setCValue("")
       setCMin("")
       setCMaxUses("")
+      setCouponEdit(null)
       await loadGrowth()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur inconnue")
     } finally {
       setCSaving(false)
+    }
+  }
+
+  const editCoupon = (c: CouponData) => {
+    setCouponEdit(c)
+    setCCode(c.code)
+    setCType(c.type)
+    setCValue(String(c.value))
+    setCMin(c.minTotalUSD > 0 ? String(c.minTotalUSD) : "")
+    setCMaxUses(c.maxUses > 0 ? String(c.maxUses) : "")
+  }
+
+  const cancelCouponEdit = () => {
+    setCouponEdit(null)
+    setCCode("")
+    setCValue("")
+    setCMin("")
+    setCMaxUses("")
+  }
+
+  const saveReply = async () => {
+    if (!replyTarget) return
+    setReplySaving(true)
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: replyTarget.id, reply: replyText.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Erreur lors de l'enregistrement de la réponse.")
+      setReviews((rs) => rs.map((x) => (x.id === replyTarget.id ? data.review : x)))
+      toast.success(replyText.trim() ? "Réponse publiée ✅" : "Réponse supprimée")
+      setReplyTarget(null)
+      setReplyText("")
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur inconnue")
+    } finally {
+      setReplySaving(false)
     }
   }
 
@@ -1042,7 +1112,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     }
   }, [platformRate, slug])
 
-  const storeLink = store ? `${window.location.origin}/#/boutique/${store.slug}` : ""
+  const storeLink = store ? `${window.location.origin}/boutique/${store.slug}` : ""
 
   const copyLink = async () => {
     try {
@@ -1948,6 +2018,21 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
 
           {/* ─── PRODUITS ─── */}
           <TabsContent value="produits" className="space-y-4">
+            {/* P1 — alerte stock bas (≤ 3 unités) visible dès l'onglet Produits */}
+            {lowStockProducts.length > 0 && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">
+                <p className="font-semibold text-amber-900">
+                  ⚠️ {lowStockProducts.length} produit(s) en stock bas ou en rupture
+                </p>
+                <p className="text-amber-800 mt-0.5">
+                  {lowStockProducts
+                    .slice(0, 4)
+                    .map((p) => `${p.name} (${p.stock})`)
+                    .join(" · ")}
+                  {lowStockProducts.length > 4 ? ` · +${lowStockProducts.length - 4}` : ""}
+                </p>
+              </div>
+            )}
             {/* V10 — Catégories de la boutique (globales + locales) */}
             <StoreCategoriesManager slug={slug} onChanged={loadOrders} />
             <div className="flex items-center justify-between">
@@ -2615,8 +2700,26 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                       </SelectContent>
                     </Select>
                   </div>
-                  {zones.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-4 border border-dashed rounded-xl">
+                  {zoneEdit && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+                      <span className="truncate">
+                        Modification de <strong>{zoneEdit.name}</strong>
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setZoneEdit(null)
+                          setZName("")
+                          setZFee("")
+                          setZKind("standard")
+                        }}
+                      >
+                        Annuler
+                      </Button>
+                    </div>
+                  )}
+                  {zones.length === 0 ? (                    <p className="text-sm text-muted-foreground text-center py-4 border border-dashed rounded-xl">
                       Aucune zone — tes clients tapent librement leur commune (0 FC de frais).
                     </p>
                   ) : (
@@ -2641,6 +2744,15 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                               {!z.active && " · masquée"}
                             </p>
                           </div>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 shrink-0"
+                            onClick={() => editZone(z)}
+                            aria-label={`Modifier la zone ${z.name}`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
                           <Button variant="outline" size="sm" className="shrink-0" onClick={() => toggleZone(z)}>
                             {z.active ? "Masquer" : "Activer"}
                           </Button>
@@ -2681,6 +2793,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                         maxLength={16}
                         className="flex-1 font-mono"
                         aria-label="Code promo"
+                        disabled={!!couponEdit}
                       />
                       <Select value={cType} onValueChange={(v) => setCType(v as CouponType)}>
                         <SelectTrigger className="w-32 shrink-0" aria-label="Type de remise">
@@ -2721,13 +2834,23 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                         aria-label="Nombre maximum d'utilisations"
                       />
                     </div>
+                    {couponEdit && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+                        <span className="truncate">
+                          Modification de <strong className="font-mono">{couponEdit.code}</strong>
+                        </span>
+                        <Button variant="ghost" size="sm" onClick={cancelCouponEdit}>
+                          Annuler
+                        </Button>
+                      </div>
+                    )}
                     <Button onClick={addCoupon} disabled={cSaving || !cCode.trim() || !cValue} className="w-full">
                       {cSaving ? (
                         <Loader2 className="w-4 h-4 mr-1 animate-spin" />
                       ) : (
                         <TicketPercent className="w-4 h-4 mr-1" />
                       )}
-                      Créer le code promo
+                      {couponEdit ? "Enregistrer les modifications" : "Créer le code promo"}
                     </Button>
                   </div>
                   {coupons.length === 0 ? (
@@ -2749,6 +2872,15 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                               {!c.active && " · désactivé"}
                             </p>
                           </div>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 shrink-0"
+                            onClick={() => editCoupon(c)}
+                            aria-label={`Modifier le code ${c.code}`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
                           <Button variant="outline" size="sm" className="shrink-0" onClick={() => toggleCoupon(c)}>
                             {c.active ? "Désactiver" : "Activer"}
                           </Button>
@@ -2838,7 +2970,24 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                       <span className="text-[11px] text-muted-foreground shrink-0">{timeAgo(r.createdAt)}</span>
                     </div>
                     {r.comment && <p className="text-sm text-muted-foreground mt-2 whitespace-pre-line">{r.comment}</p>}
+                    {r.reply && (
+                      <div className="mt-2 rounded-lg bg-muted px-3 py-2">
+                        <p className="text-[11px] font-bold">Ta réponse</p>
+                        <p className="text-sm text-muted-foreground whitespace-pre-line">{r.reply}</p>
+                      </div>
+                    )}
                     <div className="flex gap-2 mt-3">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setReplyTarget(r)
+                          setReplyText(r.reply || "")
+                        }}
+                      >
+                        <Pencil className="w-3.5 h-3.5 mr-1" />
+                        {r.reply ? "Modifier la réponse" : "Répondre"}
+                      </Button>
                       <Button variant="outline" size="sm" onClick={() => toggleReviewHidden(r)}>
                         {r.hidden ? (
                           <>
@@ -3598,6 +3747,50 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               <Button onClick={saveCustomer} disabled={customerSaving}>
                 {customerSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
                 Enregistrer
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Dialog : réponse publique à un avis */}
+        <Dialog
+          open={!!replyTarget}
+          onOpenChange={(o) => {
+            if (!o) {
+              setReplyTarget(null)
+              setReplyText("")
+            }
+          }}
+        >
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Répondre à l&apos;avis</DialogTitle>
+              <DialogDescription>
+                {replyTarget ? `${replyTarget.authorName} · ${replyTarget.rating}/5` : ""} — ta réponse est publique sous
+                l&apos;avis, sur la vitrine.
+              </DialogDescription>
+            </DialogHeader>
+            <Textarea
+              rows={4}
+              maxLength={500}
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              placeholder="Merci pour ton retour ! Nous t'attendons pour ta prochaine commande…"
+            />
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setReplyTarget(null)
+                  setReplyText("")
+                }}
+                disabled={replySaving}
+              >
+                Annuler
+              </Button>
+              <Button onClick={saveReply} disabled={replySaving}>
+                {replySaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                Publier
               </Button>
             </DialogFooter>
           </DialogContent>

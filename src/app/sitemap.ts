@@ -1,14 +1,17 @@
-// Sitemap (SEO — vague premium). L'application est une SPA : la seule URL
-// canonique publique est l'accueil. Étendue naturelle quand des pages
-// boutiques/produits server-side apparaîtront (lire Store/Product ici).
 import type { MetadataRoute } from "next"
+import { db } from "@/lib/db"
 
 const SITE_URL = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN
   ? `https://${process.env.NEXT_PUBLIC_PLATFORM_DOMAIN}`
   : "https://kinshop.store"
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  return [
+// P1 — les vitrines ont désormais des URLs propres : le sitemap les expose
+// (boutiques actives uniquement ; une boutique en pause/suspendue n'est pas
+// indexée comme destination commerciale).
+export const dynamic = "force-dynamic"
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const entries: MetadataRoute.Sitemap = [
     {
       url: `${SITE_URL}/`,
       lastModified: new Date(),
@@ -16,4 +19,25 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
   ]
+
+  try {
+    const stores = await db.store.findMany({
+      where: { status: "active" },
+      select: { slug: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+      take: 5000,
+    })
+    for (const store of stores) {
+      entries.push({
+        url: `${SITE_URL}/boutique/${store.slug}`,
+        lastModified: store.updatedAt,
+        changeFrequency: "weekly",
+        priority: 0.8,
+      })
+    }
+  } catch {
+    // base indisponible : le sitemap reste valide avec l'accueil
+  }
+
+  return entries
 }

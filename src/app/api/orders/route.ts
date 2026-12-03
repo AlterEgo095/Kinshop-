@@ -341,6 +341,35 @@ export async function POST(req: NextRequest) {
       paymentLabel: PAYMENT_LABELS[method],
     })
 
+    // P1 — alerte stock bas : après décrément, si un article vendu passe à
+    // 3 unités ou moins, le vendeur reçoit une alerte dans son centre de
+    // notifications (jamais bloquant pour la commande).
+    db.product
+      .findMany({
+        where: { id: { in: items.map((i) => i.productId) }, stock: { lte: 3 } },
+        select: { name: true, stock: true },
+      })
+      .then((low) =>
+        low.length > 0
+          ? db.notificationLog.createMany({
+              data: low.map((p) => ({
+                storeId: store.id,
+                orderId: order.id,
+                audience: "vendor",
+                to: store.whatsapp || "",
+                body:
+                  p.stock <= 0
+                    ? `⚠️ Rupture : ${p.name} n'a plus de stock. La vitrine refuse les nouvelles commandes.`
+                    : `⚠️ Stock bas : ${p.name} — ${p.stock} restant(s). Pense à réapprovisionner.`,
+                status: "simulated",
+                provider: "system",
+                event: "low_stock",
+              })),
+            })
+          : null,
+      )
+      .catch((e) => console.error("low_stock notification", e))
+
     // V6 — Incrémenter le compteur d'utilisation du code promo (jamais bloquant)
     if (couponCode) {
       db.coupon
