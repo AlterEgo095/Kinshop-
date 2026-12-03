@@ -54,6 +54,8 @@ server.log
 /skills/
 # database locale (SQLite généré)
 /db
+prisma/*.db
+prisma/*.db-journal
 
 # fichiers uploadés par les utilisateurs
 /upload

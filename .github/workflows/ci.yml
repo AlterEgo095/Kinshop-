@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Types, tests unitaires, build + smoke E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: file:./ci.db
+      BASE_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Générer le client Prisma
+        run: npx prisma generate
+
+      - name: Vérification TypeScript
+        run: npx tsc --noEmit
+
+      - name: Tests unitaires
+        run: npm test
+
+      - name: Base SQLite de test
+        run: npx prisma db push --skip-generate
+
+      - name: Build de production
+        run: npm run build
+
+      - name: Démarrer le serveur de production
+        run: |
+          nohup node .next/standalone/server.js > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/api/platform > /dev/null; then
+              echo "Serveur prêt."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Le serveur n'a pas démarré :"
+          cat server.log
+          exit 1
+
+      - name: Smoke E2E (pages SEO, CSRF, en-têtes)
+        run: npm run test:e2e
+
+      - name: Journal serveur en cas d'échec
+        if: failure()
+        run: cat server.log || true
