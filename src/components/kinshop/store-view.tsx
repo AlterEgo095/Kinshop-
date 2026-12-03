@@ -1021,6 +1021,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                       setStoreCatId(null)
                     }
                   }}
+                  aria-pressed={active}
                   className={`px-4 py-2 rounded-full text-sm font-medium border whitespace-nowrap transition-all ${
                     active
                       ? "bg-primary text-white border-primary shadow-sm"

@@ -426,13 +426,19 @@ export function OrderWorkflowControls({
             {!proofLoading && proofUrl && (
               <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm space-y-2">
                 <p className="font-semibold text-primary">📎 Capture jointe par le client</p>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={proofUrl}
-                  alt="Preuve du transfert"
-                  className="w-full max-h-56 rounded-lg border object-contain cursor-zoom-in"
+                <button
+                  type="button"
                   onClick={() => setProofViewOpen(true)}
-                />
+                  className="block w-full rounded-lg cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  aria-label="Agrandir la preuve du transfert"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={proofUrl}
+                    alt="Preuve du transfert"
+                    className="w-full max-h-56 rounded-lg border object-contain"
+                  />
+                </button>
                 {proofNote && <p className="text-xs text-muted-foreground">Note du client : {proofNote}</p>}
                 <p className="text-[11px] text-muted-foreground">
                   Compare-la à ta réception dans ton compte opérateur avant de confirmer.

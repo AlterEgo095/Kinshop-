@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Landing } from "@/components/kinshop/landing"
 import { AuthView, type AuthMode } from "@/components/kinshop/auth-view"
 import { CreateWizard } from "@/components/kinshop/create-wizard"
@@ -347,6 +347,24 @@ export function KinShopApp({ initialSlug }: { initialSlug?: string }) {
       // réseau indisponible : on conserve l'état courant, on ne bloque jamais l'affichage
     }
   }, [])
+
+  // P2 a11y — navigation SPA : après un changement de vue, le focus clavier
+  // bascule sur le titre principal (les lecteurs d'écran annoncent le nouvel
+  // écran). Ignoré au tout premier rendu pour ne pas voler le focus d'entrée.
+  const firstViewRef = useRef(true)
+  useEffect(() => {
+    if (firstViewRef.current) {
+      firstViewRef.current = false
+      return
+    }
+    const raf = requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>("main h1, h1")
+      if (!heading) return
+      heading.setAttribute("tabindex", "-1")
+      heading.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [view])
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined

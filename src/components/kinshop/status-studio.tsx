@@ -327,9 +327,16 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
       <Card className="overflow-hidden">
         <CardContent className="p-4 md:p-6 flex justify-center bg-muted/40">
           <div className="relative w-full max-w-[360px] aspect-[9/16] rounded-2xl overflow-hidden shadow-xl border bg-background">
-            <canvas ref={canvasRef} width={W} height={H} className="w-full h-full" />
+            <canvas
+              ref={canvasRef}
+              width={W}
+              height={H}
+              className="w-full h-full"
+              role="img"
+              aria-label="Aperçu de ton image statut avec le QR code de ta boutique"
+            />
             {(rendering || !bgReady || !qrReady) && (
-              <div className="absolute inset-0 flex items-center justify-center bg-background/80">
+              <div className="absolute inset-0 flex items-center justify-center bg-background/80" role="status" aria-live="polite">
                 <div className="flex flex-col items-center gap-2">
                   <Loader2 className="w-6 h-6 animate-spin text-primary" />
                   <p className="text-xs text-muted-foreground">Génération de l&apos;image…</p>
@@ -357,6 +364,7 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
                     design === d.id ? "border-primary ring-2 ring-primary/30 scale-[1.02]" : "border-transparent opacity-75 hover:opacity-100"
                   }`}
                   aria-label={`Design ${d.label}`}
+                  aria-pressed={design === d.id}
                 >
                   <img src={d.url} alt={`Fond ${d.label}`} loading="lazy" className="w-full h-full object-cover" />
                   <span className="absolute bottom-0 inset-x-0 bg-black/55 text-white text-[10px] py-1 text-center">

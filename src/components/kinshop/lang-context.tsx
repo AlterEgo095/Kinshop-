@@ -38,11 +38,13 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
     const fromCookie = readLangCookie()
     if (fromCookie) {
       setLangState(fromCookie)
+      document.documentElement.lang = fromCookie
       return
     }
     // 2. Première visite : détection de la langue du navigateur (premium international).
     if (normalizeLangTag(navigator.language) === "en") {
       setLangState("en")
+      document.documentElement.lang = "en"
       document.cookie = `${LANG_COOKIE}=en; path=/; max-age=31536000; samesite=lax`
     }
   }, [])
