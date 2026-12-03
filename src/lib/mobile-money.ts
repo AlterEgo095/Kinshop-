@@ -3,6 +3,8 @@
 // Mode SIMULATION tant que MOMO_TOKEN + MOMO_MERCHANT sont absents (.env).
 // ⚠️ Server-only : à importer uniquement dans les routes API.
 
+import { timingSafeEqual } from "node:crypto"
+
 export interface MomoConfig {
   apiUrl: string
   token: string
@@ -81,16 +83,32 @@ export async function initiateMomoPayment(params: {
   }
 }
 
-/** Vérifie le token de callback du webhook (si configuré). */
-export function isWebhookAuthorized(tokenInBody: string | null, tokenInQuery: string | null): boolean {
-  // Vague 1 premium : dès que MOMO_CALLBACK_TOKEN est configuré, il est exigé —
-  // y compris en mode simulation. Un webhook de paiement ne doit jamais rester
-  // ouvert silencieusement quand un secret a été posé côté serveur.
-  const envToken = process.env.MOMO_CALLBACK_TOKEN?.trim()
-  if (envToken) return tokenInBody === envToken || tokenInQuery === envToken
-  const cfg = getMomoConfig()
-  if (!cfg) return true // simulation sans token configuré : webhook ouvert par conception (démo)
-  const expected = cfg.callbackToken
-  if (!expected) return true // live sans token de callback configuré : on accepte (comportement FlexPay par défaut)
-  return tokenInBody === expected || tokenInQuery === expected
+function constantTimeTokenMatch(candidate: string | null | undefined, expected: string): boolean {
+  if (!candidate) return false
+  const a = Buffer.from(candidate, "utf8")
+  const b = Buffer.from(expected, "utf8")
+  if (a.length !== b.length) return false
+  return timingSafeEqual(a, b)
+}
+
+/**
+ * Vérifie le secret du callback agrégateur. FAIL-CLOSED : sans
+ * MOMO_CALLBACK_TOKEN configuré, AUCUN callback n'est accepté — sinon
+ * n'importe qui pourrait marquer une commande « payée » en rejouant une
+ * référence publique (KIN-XXXX), sans qu'un franc n'ait été encaissé.
+ * Le token peut arriver en corps, en en-tête x-kinshop-callback-token ou en
+ * query (compatibilité FlexPay) ; la comparaison est à temps constant.
+ */
+export function isWebhookAuthorized(
+  tokenInBody: string | null,
+  tokenInQuery: string | null,
+  tokenInHeader: string | null = null,
+): boolean {
+  const expected = process.env.MOMO_CALLBACK_TOKEN?.trim()
+  if (!expected) return false
+  return (
+    constantTimeTokenMatch(tokenInBody, expected) ||
+    constantTimeTokenMatch(tokenInQuery, expected) ||
+    constantTimeTokenMatch(tokenInHeader, expected)
+  )
 }

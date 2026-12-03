@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 // Phase E — ledger en mode ombre (double écriture financière non bloquante)
 import { recordVendorPaymentEntry } from "@/lib/finance"
@@ -364,26 +365,74 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// GET /api/orders?slug=xxx — Commandes d'une boutique (V8 : propriétaire uniquement)
+// GET /api/orders?slug=xxx&page=1&pageSize=50&status=&q=
+// Commandes d'une boutique (V8 : propriétaire uniquement) — PAGINÉES.
+// Le KPI (CA, nombre total, nouvelles) est calculé côté serveur sur TOUTES les
+// commandes : il ne dépend plus de la fenêtre affichée (l'ancien take:100
+// faussait le volume des ventes dès la 101e commande).
 export async function GET(req: NextRequest) {
   try {
-    const slug = req.nextUrl.searchParams.get("slug")
+    const sp = req.nextUrl.searchParams
+    const slug = sp.get("slug")
     if (!slug) return NextResponse.json({ error: "Paramètre slug requis." }, { status: 400 })
 
     const guard = await requireStoreOwner(req, { slug })
     if (!guard.ok) return guard.response
+    const storeId = guard.store.id
 
-    const orders = await db.order.findMany({
-      where: { storeId: guard.store.id },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-    })
+    const pageNum = Number(sp.get("page") || "1")
+    const sizeNum = Number(sp.get("pageSize") || "50")
+    const page = Math.max(1, Math.floor(Number.isFinite(pageNum) ? pageNum : 1))
+    const pageSize = Math.min(100, Math.max(1, Math.floor(Number.isFinite(sizeNum) ? sizeNum : 50)))
+
+    const statusFilter = String(sp.get("status") || "")
+    const q = String(sp.get("q") || "").trim()
+    const where: Prisma.OrderWhereInput = { storeId }
+    if (ORDER_STATUSES.includes(statusFilter as never)) where.status = statusFilter
+    if (q) {
+      where.OR = [
+        { ref: { contains: q } },
+        { customerName: { contains: q } },
+        { customerPhone: { contains: q } },
+      ]
+    }
+
+    const [orders, total, countAll, newCount, revenue, byStatus] = await Promise.all([
+      db.order.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      db.order.count({ where }),
+      db.order.count({ where: { storeId } }),
+      db.order.count({ where: { storeId, status: "new" } }),
+      db.order.aggregate({
+        _sum: { totalFC: true, totalUSD: true },
+        where: { storeId, status: { not: "cancelled" } },
+      }),
+      db.order.groupBy({ by: ["status"], where: { storeId }, _count: { _all: true } }),
+    ])
 
     // P8 (Phase C) — expiration paresseuse des déclarations au-delà du délai
     // configuré (pattern des boosts : appliquée aux points de lecture).
     await expireOverdueDeclarations(orders)
 
-    return NextResponse.json({ orders })
+    const round2 = (n: number) => Math.round(n * 100) / 100
+    return NextResponse.json({
+      orders,
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      summary: {
+        count: countAll,
+        newCount,
+        revenueFC: round2(revenue._sum.totalFC ?? 0),
+        revenueUSD: round2(revenue._sum.totalUSD ?? 0),
+        byStatus: Object.fromEntries(byStatus.map((g) => [g.status, g._count._all])),
+      },
+    })
   } catch (e) {
     console.error("GET /api/orders", e)
     return NextResponse.json({ error: "Erreur serveur." }, { status: 500 })

@@ -110,7 +110,12 @@ import {
 } from "@/lib/kinshop"
 // LOT 2 — retrait différencié : le vendeur choisit le type de chaque option
 // (livraison ou point de retrait) ; les libellés viennent du vocabulaire central.
-import { DELIVERY_KINDS, DELIVERY_KIND_LABELS } from "@/lib/order-workflow"
+import {
+  DELIVERY_KINDS,
+  DELIVERY_KIND_LABELS,
+  REFUND_METHOD_LABELS,
+  REFUND_STATUS_LABELS,
+} from "@/lib/order-workflow"
 import { isPremiumActive, planOf, PLANS } from "@/lib/plans"
 import { StatusStudio } from "@/components/kinshop/status-studio"
 import { ProductImagesEditor } from "@/components/kinshop/product-images-editor"
@@ -162,6 +167,34 @@ const STATUS_CONFIG: Record<string, { label: string; variant: "default" | "secon
   disputed: { label: "En litige", variant: "destructive", className: "" },
 }
 
+interface RefundRow {
+  id: string
+  orderId: string
+  amountUSD: number
+  method: string
+  reason: string
+  status: string
+  requestedByType: string
+  reference?: string | null
+  createdAt: string
+  order?: {
+    ref: string
+    customerName: string
+    status: string
+    totalUSD: number
+    totalFC: number
+    paymentStatus: string
+  }
+}
+
+interface OrdersSummary {
+  count: number
+  newCount: number
+  revenueFC: number
+  revenueUSD: number
+  byStatus: Record<string, number>
+}
+
 export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, config = {} }: DashboardProps) {
   // V9 — Catégories dynamiques (console admin → Configuration · Catalogue)
   const categories = useMemo(() => {
@@ -172,6 +205,18 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   const [store, setStore] = useState<StoreData | null>(null)
   const [products, setProducts] = useState<ProductData[]>([])
   const [orders, setOrders] = useState<OrderData[]>([])
+  // B1 — pagination + KPI serveur (le CA ne dépend plus de la fenêtre chargée)
+  const [ordersSummary, setOrdersSummary] = useState<OrdersSummary | null>(null)
+  const [ordersTotal, setOrdersTotal] = useState(0)
+  const [ordersPage, setOrdersPage] = useState(1)
+  const [ordersLoadingMore, setOrdersLoadingMore] = useState(false)
+  // B2 — remboursements (demande vendeur → décision admin)
+  const [refunds, setRefunds] = useState<RefundRow[]>([])
+  const [refundTarget, setRefundTarget] = useState<OrderData | null>(null)
+  const [refundReason, setRefundReason] = useState("")
+  const [refundAmount, setRefundAmount] = useState("")
+  const [refundMethod, setRefundMethod] = useState("mobile_money")
+  const [refundBusy, setRefundBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   // P5 (F5-2) — demande de vérification
@@ -406,15 +451,71 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     }
   }
 
-  const loadOrders = useCallback(async () => {
+  const loadOrders = useCallback(async (page = 1) => {
     try {
-      const res = await fetch(`/api/orders?slug=${encodeURIComponent(slug)}`)
+      const res = await fetch(
+        `/api/orders?slug=${encodeURIComponent(slug)}&page=${page}&pageSize=50`,
+      )
       const data = await res.json()
-      if (res.ok) setOrders(data.orders)
+      if (res.ok) {
+        const list = (data.orders ?? []) as OrderData[]
+        setOrders((prev) => (page === 1 ? list : [...prev, ...list]))
+        setOrdersSummary((data.summary ?? null) as OrdersSummary | null)
+        setOrdersTotal(Number(data.total) || 0)
+        setOrdersPage(page)
+      }
     } catch {
       // silencieux
     }
   }, [slug])
+
+  const loadMoreOrders = async () => {
+    setOrdersLoadingMore(true)
+    await loadOrders(ordersPage + 1)
+    setOrdersLoadingMore(false)
+  }
+
+  const loadRefunds = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/refunds?slug=${encodeURIComponent(slug)}`, { cache: "no-store" })
+      const data = await res.json()
+      if (res.ok) setRefunds(Array.isArray(data.refunds) ? data.refunds : [])
+    } catch {
+      // silencieux
+    }
+  }, [slug])
+
+  const submitRefund = async () => {
+    if (!refundTarget) return
+    if (!refundReason.trim()) {
+      toast.error("Explique le motif de la demande.")
+      return
+    }
+    setRefundBusy(true)
+    try {
+      const res = await fetch("/api/refunds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: refundTarget.id,
+          reason: refundReason.trim(),
+          amountUSD: Number(refundAmount) || refundTarget.totalUSD,
+          method: refundMethod,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Demande impossible.")
+      toast.success("Demande envoyée — l'équipe KinShop va l'examiner.")
+      setRefundTarget(null)
+      setRefundReason("")
+      setRefundAmount("")
+      await Promise.all([loadOrders(1), loadRefunds()])
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur inconnue")
+    } finally {
+      setRefundBusy(false)
+    }
+  }
 
   const loadStats = useCallback(async () => {
     try {
@@ -749,7 +850,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               if (!cancelled && d && Array.isArray(d.categories)) setStoreCats(d.categories)
             })
             .catch(() => {})
-          await Promise.all([loadOrders(), loadStats(), loadNotifications(), loadInvoices()])
+          await Promise.all([loadOrders(), loadStats(), loadNotifications(), loadInvoices(), loadRefunds()])
         }
       } catch {
         if (!cancelled) setNotFound(true)
@@ -760,7 +861,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     return () => {
       cancelled = true
     }
-  }, [slug, loadOrders, loadStats, loadNotifications, loadInvoices])
+  }, [slug, loadOrders, loadStats, loadNotifications, loadInvoices, loadRefunds])
 
   // Synchronisation temps réel du taux FC/$ : quand l'admin change le taux
   // plateforme (cascade serveur sur les boutiques alignées), on recharge la
@@ -1365,10 +1466,12 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     )
   }
 
-  const newOrders = orders.filter((o) => o.status === "new").length
-  const revenueFC = orders
-    .filter((o) => o.status !== "cancelled")
-    .reduce((sum, o) => sum + o.totalFC, 0)
+  const newOrders = ordersSummary?.newCount ?? orders.filter((o) => o.status === "new").length
+  const revenueFC =
+    ordersSummary?.revenueFC ??
+    orders.filter((o) => o.status !== "cancelled").reduce((sum, o) => sum + o.totalFC, 0)
+  const totalOrders = ordersSummary?.count ?? orders.length
+  const openRefunds = refunds.filter((r) => ["requested", "approved"].includes(r.status)).length
 
   return (
     <div className="min-h-screen flex flex-col bg-muted/30">
@@ -1426,7 +1529,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           {[
             { label: "Produits", value: String(products.length), icon: <Package className="w-4 h-4" /> },
             { label: "Nouvelles commandes", value: String(newOrders), icon: <ShoppingCart className="w-4 h-4" />, highlight: newOrders > 0 },
-            { label: "Commandes totales", value: String(orders.length), icon: <PackageCheck className="w-4 h-4" /> },
+            { label: "Commandes totales", value: String(totalOrders), icon: <PackageCheck className="w-4 h-4" /> },
             { label: "Volume des ventes", value: formatFC(revenueFC), icon: <CheckCircle2 className="w-4 h-4" /> },
           ].map((s, i) => (
             <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
@@ -1587,6 +1690,13 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               Commandes
               {newOrders > 0 && (
                 <Badge className="ml-2 h-5 px-1.5 bg-amber-500 hover:bg-amber-500">{newOrders}</Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="remboursements" className="px-4">
+              <RotateCcw className="w-4 h-4 mr-1.5" />
+              Remboursements
+              {openRefunds > 0 && (
+                <Badge className="ml-2 h-5 px-1.5 bg-amber-500 hover:bg-amber-500">{openRefunds}</Badge>
               )}
             </TabsTrigger>
             <TabsTrigger value="factures" className="px-4">
@@ -1850,11 +1960,47 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                             <MessageCircle className="w-4 h-4 mr-1 text-emerald-600" />
                             Contacter sur WhatsApp
                           </Button>
+                          {/* B2 — Remboursement : une DEMANDE (jamais un changement de
+                              statut direct). L'équipe KinShop approuve puis exécute ;
+                              le statut « Remboursée » n'est posé qu'à l'exécution. */}
+                          {order.paymentStatus === "paid" &&
+                            ["paid", "delivered", "returned", "disputed"].includes(order.status) &&
+                            !refunds.some(
+                              (r) =>
+                                r.orderId === order.id &&
+                                ["requested", "approved"].includes(r.status),
+                            ) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setRefundTarget(order)
+                                  setRefundAmount(String(order.totalUSD))
+                                  setRefundReason("")
+                                }}
+                              >
+                                <RotateCcw className="w-4 h-4 mr-1" />
+                                Demander un remboursement
+                              </Button>
+                            )}
                         </div>
                       </CardContent>
                     </Card>
                   )
                 })}
+                {orders.length < ordersTotal && (
+                  <div className="text-center pt-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={loadMoreOrders}
+                      disabled={ordersLoadingMore}
+                    >
+                      {ordersLoadingMore && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                      Charger plus ({orders.length}/{ordersTotal})
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </TabsContent>
@@ -2859,7 +3005,134 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
             </Card>
             </div>
           </TabsContent>
+
+          {/* ─── REMBOURSEMENTS (demande vendeur → décision admin) ─── */}
+          <TabsContent value="remboursements" className="space-y-3">
+            <div className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">
+              Les demandes sont examinées par l’équipe KinShop. Un remboursement n’est « exécuté »
+              qu’après validation : la commande passe alors en « Remboursée » et le client est crédité.
+            </div>
+            {refunds.length === 0 ? (
+              <Card>
+                <CardContent className="p-10 text-center space-y-2">
+                  <p className="text-5xl">↩️</p>
+                  <p className="font-semibold">Aucun remboursement</p>
+                  <p className="text-sm text-muted-foreground">
+                    Ouvre une commande payée (onglet Commandes) puis « Demander un remboursement ».
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-3 max-h-[70vh] overflow-y-auto scrollbar-thin pr-1">
+                {refunds.map((r) => (
+                  <Card key={r.id}>
+                    <CardContent className="p-4 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-sm font-bold">
+                            {r.order?.ref ?? r.orderId.slice(0, 8)}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={`text-xs ${
+                              r.status === "executed"
+                                ? "bg-zinc-200 text-zinc-700 border-zinc-300"
+                                : r.status === "approved"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                  : r.status === "rejected"
+                                    ? "bg-red-50 text-red-700 border-red-300"
+                                    : "bg-amber-50 text-amber-700 border-amber-300"
+                            }`}
+                          >
+                            {REFUND_STATUS_LABELS[r.status] ?? r.status}
+                          </Badge>
+                          <Badge variant="outline" className="text-xs">
+                            {REFUND_METHOD_LABELS[r.method] ?? r.method}
+                          </Badge>
+                        </div>
+                        <span className="text-xs text-muted-foreground">{timeAgo(r.createdAt)}</span>
+                      </div>
+                      <p className="text-sm">
+                        <span className="text-muted-foreground">Client :</span>{" "}
+                        <strong>{r.order?.customerName ?? "—"}</strong>{" "}
+                        <span className="text-muted-foreground">· Montant demandé :</span>{" "}
+                        <strong className="text-primary">{formatUSD(r.amountUSD)}</strong>
+                      </p>
+                      <p className="text-sm text-muted-foreground italic">Motif : {r.reason}</p>
+                      {r.reference && (
+                        <p className="text-xs text-muted-foreground">Réf. remboursement : {r.reference}</p>
+                      )}
+                      <p className="text-xs text-muted-foreground">
+                        {r.requestedByType === "owner" ? "Demandé par la boutique" : "Demandé par le client"}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
         </Tabs>
+
+        {/* Dialog : demande de remboursement */}
+        <Dialog open={!!refundTarget} onOpenChange={(o) => !o && setRefundTarget(null)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Demander un remboursement</DialogTitle>
+              <DialogDescription>
+                Commande {refundTarget?.ref} — {refundTarget ? formatUSD(refundTarget.totalUSD) : ""}. La
+                demande sera examinée par l’équipe KinShop ; la commande passera « En litige » le temps de
+                l’analyse.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div>
+                <Label htmlFor="refund-amount">Montant à rembourser (USD)</Label>
+                <Input
+                  id="refund-amount"
+                  type="number"
+                  min={0}
+                  max={refundTarget?.totalUSD ?? 0}
+                  step="0.01"
+                  value={refundAmount}
+                  onChange={(e) => setRefundAmount(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>Moyen de remboursement</Label>
+                <Select value={refundMethod} onValueChange={setRefundMethod}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="mobile_money">Mobile Money</SelectItem>
+                    <SelectItem value="cash">Espèces</SelectItem>
+                    <SelectItem value="other">Autre</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="refund-reason">Motif (obligatoire)</Label>
+                <Textarea
+                  id="refund-reason"
+                  rows={3}
+                  maxLength={300}
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  placeholder="Ex : produit non conforme reçu par le client…"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setRefundTarget(null)} disabled={refundBusy}>
+                Annuler
+              </Button>
+              <Button onClick={submitRefund} disabled={refundBusy}>
+                {refundBusy && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                Envoyer la demande
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
 
       {/* Dialog : ajout produit */}

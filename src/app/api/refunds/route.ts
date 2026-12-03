@@ -114,10 +114,32 @@ export async function POST(req: NextRequest) {
 }
 
 // GET /api/refunds?orderId= — Voir les remboursements d'une commande (client propriétaire / owner / admin)
+// GET /api/refunds?slug= — Toutes les demandes d'une boutique (propriétaire uniquement)
 export async function GET(req: NextRequest) {
   try {
+    // Vue boutique : le vendeur suit ses demandes (aucune donnée d'une autre boutique).
+    const slug = req.nextUrl.searchParams.get("slug")
+    if (slug) {
+      const guard = await requireStoreOwner(req, { slug })
+      if (!guard.ok) return guard.response
+      const refunds = await db.refund.findMany({
+        where: { order: { storeId: guard.store.id } },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+        include: {
+          order: {
+            select: {
+              ref: true, customerName: true, status: true,
+              totalUSD: true, totalFC: true, paymentStatus: true,
+            },
+          },
+        },
+      })
+      return NextResponse.json({ refunds })
+    }
+
     const orderId = req.nextUrl.searchParams.get("orderId")
-    if (!orderId) return NextResponse.json({ error: "Paramètre orderId requis." }, { status: 400 })
+    if (!orderId) return NextResponse.json({ error: "Paramètre orderId ou slug requis." }, { status: 400 })
 
     const order = await db.order.findUnique({ where: { id: orderId } })
     if (!order) return NextResponse.json({ error: "Commande introuvable." }, { status: 404 })

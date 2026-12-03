@@ -17,10 +17,12 @@ export async function POST(req: NextRequest) {
     }
     const body = (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>
 
-    // Authentification du callback (token configuré via MOMO_CALLBACK_TOKEN)
+    // Authentification du callback (secret MOMO_CALLBACK_TOKEN OBLIGATOIRE :
+    // fail-closed — sans secret, aucun callback n'est accepté).
     const tokenInBody = typeof body.callbackToken === "string" ? body.callbackToken : null
     const tokenInQuery = req.nextUrl.searchParams.get("token")
-    if (!isWebhookAuthorized(tokenInBody, tokenInQuery)) {
+    const tokenInHeader = req.headers.get("x-kinshop-callback-token")
+    if (!isWebhookAuthorized(tokenInBody, tokenInQuery, tokenInHeader)) {
       return NextResponse.json({ error: "Non autorisé." }, { status: 401 })
     }
 
@@ -39,22 +41,43 @@ export async function POST(req: NextRequest) {
     if (order.paymentStatus === "paid") {
       return NextResponse.json({ ok: true, duplicate: true })
     }
+    // Une commande remboursée ne peut jamais redevenir « payée » via un rejeu.
+    if (order.paymentStatus === "refunded" || order.status === "refunded") {
+      return NextResponse.json({ error: "Commande déjà remboursée." }, { status: 409 })
+    }
 
     if (code === "0") {
-      const updated = await db.order.update({
-        where: { id: order.id },
-        data: {
-          paymentStatus: "paid",
-          paidAt: new Date(),
-          paymentRef: transactionRef || order.paymentRef,
-          // Une commande payée en ligne est automatiquement marquée "paid" côté vendeur
-          status: order.status === "new" ? "paid" : order.status,
-        },
-      })
-      // P3 — traçabilité : l'encaissement en ligne laisse une trace immuable dans
-      // l'historique de la commande (même principe que l'encaissement cash).
-      await db.orderEvent
-        .create({
+      // P0 — contrôle du montant : si l'agrégateur fournit un montant, il doit
+      // correspondre au total FC recalculé serveur à la création. Un paiement
+      // partiel ou d'un montant incohérent ne solde jamais la commande.
+      const rawAmount = body.amount
+      if (rawAmount !== undefined && rawAmount !== null && String(rawAmount).trim() !== "") {
+        const amountFC = Number(rawAmount)
+        if (!Number.isFinite(amountFC)) {
+          return NextResponse.json({ error: "Montant invalide." }, { status: 400 })
+        }
+        if (Math.round(amountFC) !== Math.round(order.totalFC)) {
+          console.error(
+            `[webhook] montant incohérent ${order.ref}: reçu ${amountFC} FC, attendu ${order.totalFC} FC`,
+          )
+          return NextResponse.json({ error: "Montant reçu incohérent avec la commande." }, { status: 409 })
+        }
+      }
+
+      // Paiement + trace historique dans la MÊME transaction : un encaissement
+      // n'est jamais enregistré sans sa trace (et inversement).
+      const updated = await db.$transaction(async (tx) => {
+        const upd = await tx.order.update({
+          where: { id: order.id },
+          data: {
+            paymentStatus: "paid",
+            paidAt: new Date(),
+            paymentRef: transactionRef || order.paymentRef,
+            // Une commande payée en ligne est automatiquement marquée "paid" côté vendeur
+            status: order.status === "new" ? "paid" : order.status,
+          },
+        })
+        await tx.orderEvent.create({
           data: {
             orderId: order.id,
             type: "payment_confirmed",
@@ -66,7 +89,8 @@ export async function POST(req: NextRequest) {
               : "Paiement mobile money confirmé (callback agrégateur)",
           },
         })
-        .catch((err) => console.error("orderEvent payment_confirmed (webhook)", err))
+        return upd
+      })
       // LOT 3 — §20 PAYMENT_CONFIRMED : l'acheteur apprend que son paiement est
       // accepté et le vendeur peut préparer la commande. L'idempotence du
       // webhook (paiement déjà payé ⇒ sortie anticipée) garantit l'unicité de

@@ -90,6 +90,15 @@ export async function PATCH(req: NextRequest) {
       if (!PAYMENT_STATUSES.includes(paymentStatus as PaymentStatus)) {
         return NextResponse.json({ error: "Statut de paiement invalide." }, { status: 400 })
       }
+      // P0 — un remboursement est un fait d'argent : il s'exécute UNIQUEMENT
+      // via /api/admin/refunds (validation + contrepartie ledger), jamais par
+      // une simple correction de champ.
+      if (paymentStatus === "refunded") {
+        return NextResponse.json(
+          { error: "Le remboursement s'exécute depuis la console Remboursements (écriture comptable associée)." },
+          { status: 400 },
+        )
+      }
       data.paymentStatus = paymentStatus
       if (paymentStatus === "paid") {
         data.paidAt = new Date()

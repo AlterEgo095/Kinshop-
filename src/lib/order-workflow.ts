@@ -39,11 +39,15 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   // remise en main propre (delivered) ou annulation. JAMAIS « en livraison ».
   ready_for_pickup: ["delivered", "cancelled"],
   out_for_delivery: ["delivered", "returned"],
-  delivered: ["returned", "refunded", "disputed"],
+  delivered: ["returned"], // « En litige » naît d'une demande de remboursement (serveur)
   cancelled: [], // terminal
-  returned: ["refunded"],
+  // P0 — « Remboursée » n'est JAMAIS un statut que le vendeur pose lui-même.
+  // Un remboursement est un FAIT D'ARGENT : il passe par une demande Refund,
+  // une validation admin, puis une exécution qui écrit la contrepartie ledger.
+  // Seule la route /api/admin/refunds (action execute) écrit status=refunded.
+  returned: [], // terminal — le remboursement éventuel passe par le module dédié
   refunded: [], // terminal
-  disputed: ["refunded", "cancelled"],
+  disputed: [], // terminal — résolu par décision admin (remboursement ou rejet)
 }
 
 export function canTransitionOrder(from: string, to: string): boolean {
