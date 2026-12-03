@@ -330,6 +330,11 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   // Les quotas affichés suivent la configuration dynamique admin (clés publiques
   // plan.*) avec repli sur les défauts de référence (src/lib/plans.ts).
   const premiumUnlocked = store ? isPremiumActive(store) : false
+  // P2 — prix Premium depuis la configuration admin (plus de « 3 $ » codé en dur)
+  const premiumPriceUSD = (() => {
+    const n = Number(config["plan.premium.priceUSD"])
+    return Number.isFinite(n) && n > 0 ? n : 3
+  })()
   const planId: "free" | "premium" = premiumUnlocked ? "premium" : "free"
   const planQuotas = useMemo(() => {
     const ref = PLANS[planId]
@@ -1918,7 +1923,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-bold">
-                  Passe en Premium — 3 $/mois{" "}
+                  Passe en Premium — {premiumPriceUSD} $/mois{" "}
                   <Badge className="ml-1 bg-emerald-600 hover:bg-emerald-600 text-[10px]">Paiement mobile money via Chariow</Badge>
                 </p>
                 <p className="text-sm text-muted-foreground mt-0.5">
@@ -4085,7 +4090,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Crown className="w-5 h-5 text-amber-500" />
-              Passer Premium — 3 $/mois
+              Passer Premium — {premiumPriceUSD} $/mois
             </DialogTitle>
             <DialogDescription>
               Paiement sécurisé par mobile money via Chariow (M-Pesa, Airtel Money, Orange Money).
@@ -4127,7 +4132,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
             </Button>
             <Button onClick={startPremiumCheckout} disabled={submitting} className="bg-amber-500 hover:bg-amber-600 text-amber-950 font-bold">
               {submitting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Crown className="w-4 h-4 mr-1" />}
-              Payer 3 $/mois
+              Payer {premiumPriceUSD} $/mois
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -4150,7 +4155,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
             <p className="text-4xl">📱</p>
             <p className="text-sm">
               Sur ton téléphone, une notification <strong>M-Pesa / Airtel / Orange</strong> te demanderait
-              de valider <strong>3 $</strong> avec ton code PIN.
+              de valider <strong>{premiumPriceUSD} $</strong> avec ton code PIN.
             </p>
           </div>
           <DialogFooter className="flex-col gap-2 sm:flex-col">

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { guardAdmin } from "@/lib/admin"
+import { getConfigValue } from "@/lib/config-registry"
 
 function dayKey(d: Date): string {
   return d.toISOString().slice(0, 10)
@@ -146,13 +147,15 @@ export async function GET(req: NextRequest) {
       }))
 
     const gmvUSD = activeOrders.reduce((acc, o) => acc + o.totalUSD, 0)
+    // P2 — le prix Premium vient de la configuration admin (plus de « 3 $ » codé en dur)
+    const premiumPriceUSD = await getConfigValue<number>("plan.premium.priceUSD")
 
     return NextResponse.json({
       storesTotal: stores.length,
       storesActive: stores.filter((s) => s.status === "active").length,
       storesSuspended: stores.filter((s) => s.status === "suspended").length,
       premiumActive,
-      premiumRevenueUSD: premiumActive * 3,
+      premiumRevenueUSD: Math.round(premiumActive * premiumPriceUSD * 100) / 100,
       productsTotal: productsCount,
       ordersTotal: orders.length,
       ordersLast7d: orders.filter((o) => new Date(o.createdAt).getTime() > day7).length,

@@ -18,10 +18,14 @@ const W = 1080
 const H = 1920
 
 const DESIGNS = [
-  { id: "fond-1", label: "Émeraude marché", url: "/status/fond-1.png" },
-  { id: "fond-2", label: "Nuit kinois", url: "/status/fond-2.png" },
+  { id: "fond-2", label: "Nuit kinoise", url: "/status/fond-2.png" },
+  { id: "fond-1", label: "Or & marché", url: "/status/fond-1.png" },
   { id: "fond-3", label: "Luxe ambre", url: "/status/fond-3.png" },
 ]
+
+// P2 — charte noir & or KinShop (QR noir pour la lisibilité, accents dorés).
+const INK = "#111111"
+const GOLD = "#fbbf24"
 
 interface StatusStudioProps {
   store: StoreData
@@ -61,7 +65,7 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
       margin: 1,
       width: 560,
       errorCorrectionLevel: "M",
-      color: { dark: "#065f46", light: "#ffffff" },
+      color: { dark: INK, light: "#ffffff" },
     })
       .then((url) => {
         if (cancelled) return
@@ -156,7 +160,7 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
             margin: 1,
             width: 560,
             errorCorrectionLevel: "M",
-            color: { dark: "#065f46", light: "#ffffff" },
+            color: { dark: INK, light: "#ffffff" },
           }).then((url) => {
             i.src = url
           })
@@ -167,10 +171,10 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
       ctx.clearRect(0, 0, W, H)
       drawImageCover(ctx, bgImg)
       const veil = ctx.createLinearGradient(0, 0, 0, H)
-      veil.addColorStop(0, "rgba(6, 26, 20, 0.72)")
-      veil.addColorStop(0.38, "rgba(6, 26, 20, 0.28)")
-      veil.addColorStop(0.62, "rgba(6, 26, 20, 0.55)")
-      veil.addColorStop(1, "rgba(4, 18, 14, 0.92)")
+      veil.addColorStop(0, "rgba(8, 8, 8, 0.74)")
+      veil.addColorStop(0.38, "rgba(8, 8, 8, 0.30)")
+      veil.addColorStop(0.62, "rgba(8, 8, 8, 0.56)")
+      veil.addColorStop(1, "rgba(4, 4, 4, 0.93)")
       ctx.fillStyle = veil
       ctx.fillRect(0, 0, W, H)
 
@@ -179,7 +183,7 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
       ctx.fillStyle = "rgba(255,255,255,0.16)"
       roundRect(ctx, W / 2 - 260, 84, 520, 80, 40)
       ctx.fill()
-      ctx.fillStyle = "#fbbf24"
+      ctx.fillStyle = GOLD
       ctx.font = "700 34px system-ui, -apple-system, 'Segoe UI', sans-serif"
       ctx.fillText("🛍️ Propulsé par KinShop", W / 2, 138)
 
@@ -188,7 +192,7 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
       const badgeR = 140
       const grad = ctx.createLinearGradient(W / 2 - badgeR, badgeY - badgeR, W / 2 + badgeR, badgeY + badgeR)
       grad.addColorStop(0, "rgba(255,255,255,0.98)")
-      grad.addColorStop(1, "rgba(240,253,250,0.92)")
+      grad.addColorStop(1, "rgba(255,251,235,0.94)")
       ctx.fillStyle = grad
       ctx.beginPath()
       ctx.arc(W / 2, badgeY, badgeR, 0, Math.PI * 2)
@@ -221,12 +225,12 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
         slogY += 54
       }
 
-      // 6. Pastille WhatsApp
+      // 6. Pastille WhatsApp (noir & or)
       const pillY = slogY + 26
-      ctx.fillStyle = "rgba(16,185,129,0.95)"
+      ctx.fillStyle = GOLD
       roundRect(ctx, W / 2 - 330, pillY, 660, 86, 43)
       ctx.fill()
-      ctx.fillStyle = "#ffffff"
+      ctx.fillStyle = "#1a1400"
       ctx.font = "700 36px system-ui, -apple-system, 'Segoe UI', sans-serif"
       ctx.fillText("✅ Commandes via WhatsApp", W / 2, pillY + 55)
 
@@ -248,11 +252,11 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
       ctx.drawImage(qrImg, W / 2 - qrSize / 2, qrCardY + 40, qrSize, qrSize)
 
       const scanY = qrCardY + 40 + qrSize + 62
-      ctx.fillStyle = "#064e3b"
+      ctx.fillStyle = INK
       ctx.font = "700 38px system-ui, -apple-system, 'Segoe UI', sans-serif"
       ctx.fillText("Scanne pour commander 🛒", W / 2, scanY)
 
-      ctx.fillStyle = "rgba(6,78,59,0.65)"
+      ctx.fillStyle = "rgba(0,0,0,0.55)"
       ctx.font = "500 28px system-ui, -apple-system, 'Segoe UI', sans-serif"
       ctx.fillText(`kinshop.cd/${store.slug}`, W / 2, scanY + 46)
 
@@ -260,7 +264,7 @@ export function StatusStudio({ store, storeLink }: StatusStudioProps) {
       ctx.fillStyle = "rgba(255,255,255,0.55)"
       ctx.font = "600 30px system-ui, -apple-system, 'Segoe UI', sans-serif"
       ctx.fillText("Prix en Francs Congolais & USD — M-Pesa, Airtel, Orange Money", W / 2, 1778)
-      ctx.fillStyle = "#fbbf24"
+      ctx.fillStyle = GOLD
       ctx.font = "700 32px system-ui, -apple-system, 'Segoe UI', sans-serif"
       ctx.fillText("Crée ta boutique gratuitement sur KinShop", W / 2, 1840)
     } finally {
