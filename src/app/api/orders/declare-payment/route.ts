@@ -138,63 +138,70 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const updated = await db.order.update({
-      where: { id: order.id },
-      data: {
-        paymentStatus: "declared",
-        declaredAt: new Date(),
-        // La référence déclarée devient la preuve préliminaire (P6 : la vraie
-        // référence arrivera du webhook en live, ou de la déclaration ici).
-        ...(reference ? { paymentRef: reference } : {}),
-      },
-    })
-
-    await db.orderEvent.create({
-      data: {
-        orderId: order.id,
-        type: "payment_declared",
-        actorType,
-        actorId: user.id,
-        actorLabel,
-        oldValue: order.paymentStatus,
-        newValue: "declared",
-        reason: `Le client déclare avoir effectué le transfert${reference ? ` — référence déclarée : ${reference}` : " — référence non fournie"}${note ? ` — ${note}` : ""}`,
-      },
-    })
-
-    // Phase D — preuve photographique jointe à la déclaration (déjà normalisée) :
-    // une seule preuve active par commande, le remplacement est tracé.
-    if (normalizedProof) {
-      await db.orderPaymentProof.upsert({
-        where: { orderId: order.id },
-        update: {
-          image: normalizedProof,
-          note,
-          uploadedById: user.id,
-          uploadedByLabel: actorLabel,
-          createdAt: new Date(),
-        },
-        create: {
-          orderId: order.id,
-          image: normalizedProof,
-          note,
-          uploadedById: user.id,
-          uploadedByLabel: actorLabel,
+    // P1 — passage à « declared », historique et preuve éventuelle dans UNE
+    // transaction : la commande ne peut pas être « declared » sans son
+    // événement (ni la preuve sans la déclaration qu'elle justifie).
+    const { updated } = await db.$transaction(async (tx) => {
+      const u = await tx.order.update({
+        where: { id: order.id },
+        data: {
+          paymentStatus: "declared",
+          declaredAt: new Date(),
+          // La référence déclarée devient la preuve préliminaire (P6 : la vraie
+          // référence arrivera du webhook en live, ou de la déclaration ici).
+          ...(reference ? { paymentRef: reference } : {}),
         },
       })
-      await db.orderEvent.create({
+
+      await tx.orderEvent.create({
         data: {
           orderId: order.id,
-          type: "payment_proof",
+          type: "payment_declared",
           actorType,
           actorId: user.id,
           actorLabel,
-          oldValue: "",
-          newValue: "capture jointe",
-          reason: `Capture du transfert jointe comme justificatif${note ? ` — ${note}` : ""}`,
+          oldValue: order.paymentStatus,
+          newValue: "declared",
+          reason: `Le client déclare avoir effectué le transfert${reference ? ` — référence déclarée : ${reference}` : " — référence non fournie"}${note ? ` — ${note}` : ""}`,
         },
       })
-    }
+
+      // Phase D — preuve photographique jointe à la déclaration (déjà normalisée) :
+      // une seule preuve active par commande, le remplacement est tracé.
+      if (normalizedProof) {
+        await tx.orderPaymentProof.upsert({
+          where: { orderId: order.id },
+          update: {
+            image: normalizedProof,
+            note,
+            uploadedById: user.id,
+            uploadedByLabel: actorLabel,
+            createdAt: new Date(),
+          },
+          create: {
+            orderId: order.id,
+            image: normalizedProof,
+            note,
+            uploadedById: user.id,
+            uploadedByLabel: actorLabel,
+          },
+        })
+        await tx.orderEvent.create({
+          data: {
+            orderId: order.id,
+            type: "payment_proof",
+            actorType,
+            actorId: user.id,
+            actorLabel,
+            oldValue: "",
+            newValue: "capture jointe",
+            reason: `Capture du transfert jointe comme justificatif${note ? ` — ${note}` : ""}`,
+          },
+        })
+      }
+
+      return { updated: u }
+    })
 
     await logAudit({
       action: "order.payment_declared",

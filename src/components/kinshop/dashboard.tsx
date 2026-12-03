@@ -293,6 +293,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   // Réglages
   const [sName, setSName] = useState("")
   const [sDesc, setSDesc] = useState("")
+  const [sSlogan, setSSlogan] = useState("")
   const [sPhone, setSPhone] = useState("")
   const [sCity, setSCity] = useState("")
   const [sEmoji, setSEmoji] = useState("🛍️")
@@ -1055,6 +1056,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           setProducts(data.store.products || [])
           setSName(data.store.name)
           setSDesc(data.store.description)
+          setSSlogan(data.store.slogan || "")
           setSPhone(formatPhoneDisplay(data.store.whatsapp))
           setSCity(data.store.city)
           setSEmoji(data.store.logoEmoji)
@@ -1308,6 +1310,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           slug: store.slug,
           name: sName,
           description: sDesc,
+          slogan: sSlogan,
           whatsapp: sPhone,
           city: sCity,
           logoEmoji: sEmoji,
@@ -3296,6 +3299,16 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                     <Label>Ville</Label>
                     <Input value={sCity} onChange={(e) => setSCity(e.target.value)} maxLength={40} />
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Accroche (slogan)</Label>
+                  <Input
+                    value={sSlogan}
+                    onChange={(e) => setSSlogan(e.target.value)}
+                    maxLength={120}
+                    placeholder="Ex : Livraison à Kinshasa en 24 h ✨"
+                  />
                 </div>
 
                 <div className="space-y-2">

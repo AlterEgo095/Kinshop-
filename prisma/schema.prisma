@@ -25,6 +25,7 @@ model Store {
   ownerId     String?
   owner       User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   description String    @default("")
+  slogan      String    @default("") // P1 — accroche courte affichée dans le hero
   city        String    @default("Kinshasa")
   logoEmoji   String    @default("🛍️")
   colorTheme  String    @default("emerald")

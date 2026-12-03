@@ -15,7 +15,7 @@ interface AuthUser {
 // P1 — vitrine servie sur une URL propre (/boutique/[slug]) : la page serveur
 // porte les métadonnées SEO, ce composant charge la session et la config
 // publique puis rend la vitrine interactive existante.
-export function StorePageClient({ slug }: { slug: string }) {
+export function StorePageClient({ slug, initialProductId }: { slug: string; initialProductId?: string }) {
   const router = useRouter()
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
   const [config, setConfig] = useState<PublicConfig>({})
@@ -61,6 +61,7 @@ export function StorePageClient({ slug }: { slug: string }) {
       config={config}
       authUser={authUser}
       onAuthed={refreshMe}
+      initialProductId={initialProductId}
     />
   )
 }

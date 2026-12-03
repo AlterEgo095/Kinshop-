@@ -239,6 +239,7 @@ export interface StoreData {
   ownerName: string
   whatsapp: string
   description: string
+  slogan?: string
   city: string
   logoEmoji: string
   colorTheme: string

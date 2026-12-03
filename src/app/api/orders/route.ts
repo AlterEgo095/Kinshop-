@@ -24,10 +24,13 @@ import { makeSequentialOrderRef } from "@/lib/invoice-integrity"
 import { logAudit, actorFromUser } from "@/lib/audit"
 import { canTransitionOrder, ORDER_STATUSES } from "@/lib/order-workflow"
 import { restoreOrderStock } from "@/lib/stock"
+import { rateLimit, clientIp } from "@/lib/ratelimit"
 
 // LOT 1 — signal interne de conflit de stock (course entre deux commandes) :
 // la commande concurrente est refusée 400 sans contaminer les flux d'erreur 500.
 class StockConflictError extends Error {}
+// P1 — code promo épuisé entre la validation et l'écriture (course maxUses).
+class CouponConflictError extends Error {}
 
 // POST /api/orders — Créer une commande (calcul 100 % serveur + traçabilité V10)
 // V10 : compte client OBLIGATOIRE (flag feature.orderAccounts) ; la commande est
@@ -40,6 +43,16 @@ export async function POST(req: NextRequest) {
     const customerPhone = String(body.customerPhone || "").trim()
 
     if (!slug) return NextResponse.json({ error: "slug requis." }, { status: 400 })
+
+    // P1 — anti-rafale : la création de commande est publique (compte client
+    // obligatoire seulement si le flag est actif) → plafond par IP.
+    if (!rateLimit(`order:create:${clientIp(req)}`, 20, 10 * 60 * 1000)) {
+      return NextResponse.json(
+        { error: "Trop de tentatives de commande. Réessaie dans quelques minutes." },
+        { status: 429, headers: { "Retry-After": "600" } },
+      )
+    }
+
 
     // V10 — Identité client : le backend est l'autorité (jamais le frontend).
     const requireAccounts = await isFeatureOn("orderAccounts")
@@ -120,6 +133,7 @@ export async function POST(req: NextRequest) {
     // V6 — Code promo : validation serveur (jamais faire confiance au client)
     let discountUSD = 0
     let couponCode = ""
+    let couponMaxUses = 0
     const requestedCode = String(body.couponCode || "").trim().toUpperCase()
     if (requestedCode) {
       const coupon = await db.coupon.findUnique({
@@ -140,6 +154,7 @@ export async function POST(req: NextRequest) {
       }
       discountUSD = d
       couponCode = coupon.code
+      couponMaxUses = coupon.maxUses
     }
 
     // V6 — Totaux calculés côté serveur (FC d'abord, USD dérivé) — LE CLIENT NE DÉCIDE JAMAIS DU PRIX
@@ -178,6 +193,24 @@ export async function POST(req: NextRequest) {
     let stockConflictMsg = ""
     const order = await db
       .$transaction(async (tx) => {
+        // P1 — consommation du code promo ATOMIQUE : updateMany conditionnel
+        // (uses < maxUses) dans la même transaction que le stock et la
+        // commande. Deux commandes concurrentes sur la dernière utilisation
+        // ne peuvent pas toutes deux en profiter.
+        if (couponCode) {
+          const used = await tx.coupon.updateMany({
+            where: {
+              storeId: store.id,
+              code: couponCode,
+              active: true,
+              ...(couponMaxUses > 0 ? { uses: { lt: couponMaxUses } } : {}),
+            },
+            data: { uses: { increment: 1 } },
+          })
+          if (used.count === 0) {
+            throw new CouponConflictError(`Code promo ${couponCode} épuisé : la commande n'a pas été enregistrée.`)
+          }
+        }
         for (const it of items) {
           const res = await tx.product.updateMany({
             where: { id: it.productId, stock: { gte: it.qty } },
@@ -218,6 +251,10 @@ export async function POST(req: NextRequest) {
       })
       .catch((e: unknown) => {
         if (e instanceof StockConflictError) return null
+        if (e instanceof CouponConflictError) {
+          stockConflictMsg = e.message
+          return null
+        }
         throw e
       })
     if (!order) {
@@ -370,12 +407,8 @@ export async function POST(req: NextRequest) {
       )
       .catch((e) => console.error("low_stock notification", e))
 
-    // V6 — Incrémenter le compteur d'utilisation du code promo (jamais bloquant)
-    if (couponCode) {
-      db.coupon
-        .update({ where: { storeId_code: { storeId: store.id, code: couponCode } }, data: { uses: { increment: 1 } } })
-        .catch((err) => console.error("coupon uses increment", err))
-    }
+    // (Le compteur d'utilisation du code promo a déjà été incrémenté
+    // atomiquement dans la transaction ci-dessus.)
 
     return NextResponse.json(
       {
@@ -503,7 +536,7 @@ export async function PATCH(req: NextRequest) {
     const actorType = isAdmin ? "admin" : "owner"
     const actorLabel = user.name || user.email
 
-    const data: { status?: string; paymentStatus?: string; paidAt?: Date } = {}
+    const data: { status?: string; paymentStatus?: string; paidAt?: Date; deliveryStatus?: string } = {}
     const events: {
       orderId: string
       type: string
@@ -610,7 +643,7 @@ export async function PATCH(req: NextRequest) {
         }
         // Cohérence livraison : livrée ⇒ livraison livrée ; retour ⇒ livraison retournée
         if (status === "delivered" && order.deliveryStatus !== "delivered") {
-          await db.order.update({ where: { id }, data: { deliveryStatus: "delivered" } })
+          data.deliveryStatus = "delivered"
           events.push({
             orderId: order.id,
             type: "delivery_updated",
@@ -623,7 +656,7 @@ export async function PATCH(req: NextRequest) {
           })
         }
         if (status === "returned" && order.deliveryStatus !== "returned") {
-          await db.order.update({ where: { id }, data: { deliveryStatus: "returned" } })
+          data.deliveryStatus = "returned"
           events.push({
             orderId: order.id,
             type: "delivery_returned",
@@ -653,10 +686,12 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Rien à mettre à jour." }, { status: 400 })
     }
 
-    const updated = await db.order.update({ where: { id }, data })
-    if (events.length > 0) {
-      await db.orderEvent.createMany({ data: events })
-    }
+    // P1 — mise à jour + historique d'événements dans UNE transaction : jamais
+    // de statut modifié sans sa trace (ni de trace sans son statut).
+    const [updated] = await db.$transaction([
+      db.order.update({ where: { id }, data }),
+      ...(events.length > 0 ? [db.orderEvent.createMany({ data: events })] : []),
+    ])
 
     // LOT 1 — restitution du stock : annulation ou retour ⇒ les articles
     // repassent en stock (idempotent : un seul événement stock_restored par

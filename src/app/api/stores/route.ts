@@ -219,6 +219,7 @@ export async function PATCH(req: NextRequest) {
     if (typeof body.name === "string" && body.name.trim()) data.name = body.name.trim()
     if (typeof body.ownerName === "string" && body.ownerName.trim()) data.ownerName = body.ownerName.trim()
     if (typeof body.description === "string") data.description = body.description.slice(0, 300)
+    if (typeof body.slogan === "string") data.slogan = body.slogan.slice(0, 120)
     if (typeof body.city === "string" && body.city.trim()) data.city = body.city.trim()
     if (typeof body.logoEmoji === "string" && body.logoEmoji) data.logoEmoji = body.logoEmoji.slice(0, 8)
     if (typeof body.whatsapp === "string") {

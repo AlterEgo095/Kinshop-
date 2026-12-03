@@ -39,5 +39,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // base indisponible : le sitemap reste valide avec l'accueil
   }
 
+  // P1 — fiches produit partageables (mêmes règles : produit publié d'une
+  // boutique active uniquement).
+  try {
+    const products = await db.product.findMany({
+      where: { published: true, store: { status: "active" } },
+      select: { id: true, updatedAt: true, store: { select: { slug: true } } },
+      orderBy: { updatedAt: "desc" },
+      take: 5000,
+    })
+    for (const p of products) {
+      entries.push({
+        url: `${SITE_URL}/boutique/${p.store.slug}/produit/${p.id}`,
+        lastModified: p.updatedAt,
+        changeFrequency: "weekly",
+        priority: 0.6,
+      })
+    }
+  } catch {
+    // base indisponible : on garde les entrées déjà construites
+  }
+
   return entries
 }

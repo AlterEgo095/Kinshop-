@@ -18,6 +18,7 @@ import {
   Minus,
   Plus,
   Search,
+  Share2,
   ShoppingBag,
   ShoppingCart,
   ShieldCheck,
@@ -73,6 +74,8 @@ interface StoreViewProps {
   authUser?: { id: string; name: string; email: string; whatsapp: string } | null
   /** V10 — appelé après authentification inline (le parent relit la session) */
   onAuthed?: () => void
+  /** P1 — deep-link SEO : ouvre directement la fiche produit publiée */
+  initialProductId?: string
 }
 
 interface CartLine {
@@ -162,7 +165,7 @@ const STORE_THEMES: Record<string, { primary: string; foreground: string }> = {
   violet: { primary: "#8b5cf6", foreground: "#f5f3ff" },
 }
 
-export function StoreView({ slug, onBack, platformRate, config = {}, authUser = null, onAuthed }: StoreViewProps) {
+export function StoreView({ slug, onBack, platformRate, config = {}, authUser = null, onAuthed, initialProductId }: StoreViewProps) {
   const [store, setStore] = useState<StoreData | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -241,6 +244,20 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
   // V4 — Fiche produit avec galerie multi-photos
   const [detail, setDetail] = useState<ProductData | null>(null)
   const [detailIdx, setDetailIdx] = useState(0)
+  const [sort, setSort] = useState<"recent" | "price_asc" | "price_desc" | "name">("recent")
+  const deepLinkOpenedRef = useRef(false)
+
+  // P1 — fiche produit partagée (/boutique/[slug]/produit/[id]) : ouverture
+  // unique dès que le catalogue est chargé.
+  useEffect(() => {
+    if (!initialProductId || !store || deepLinkOpenedRef.current) return
+    deepLinkOpenedRef.current = true
+    const p = store.products?.find((x) => x.id === initialProductId && x.published !== false)
+    if (p) {
+      setDetail(p)
+      setDetailIdx(0)
+    }
+  }, [initialProductId, store])
 
   // V6 — Zones de livraison, code promo & avis clients
   const [zones, setZones] = useState<DeliveryZoneData[]>([])
@@ -436,7 +453,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
 
   const filtered = useMemo(() => {
     if (!store?.products) return []
-    return store.products.filter((p) => {
+    const list = store.products.filter((p) => {
       // LOT 1 — double garde : le serveur ne sert déjà que les produits publiés
       // aux visiteurs ; on écarte aussi localement les données éventuellement
       // en cache (un produit masqué n'apparaît jamais sur la vitrine).
@@ -449,7 +466,12 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
       const matchSearch = p.name.toLowerCase().includes(search.toLowerCase())
       return matchCat && matchSearch
     })
-  }, [store, category, effectiveStoreCatId, search])
+    // P1 — tri vitrine (le catalogue par défaut garde l'ordre du serveur)
+    if (sort === "price_asc") list.sort((a, b) => a.priceUSD - b.priceUSD)
+    else if (sort === "price_desc") list.sort((a, b) => b.priceUSD - a.priceUSD)
+    else if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, "fr"))
+    return list
+  }, [store, category, effectiveStoreCatId, search, sort])
 
   const cartCount = cart.reduce((s, l) => s + l.qty, 0)
   const totalUSD = cart.reduce((s, l) => s + l.product.priceUSD * l.qty, 0)
@@ -929,6 +951,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                 </Badge>
               )}
             </h1>
+            {store.slogan && <p className="text-primary font-semibold mt-1">{store.slogan}</p>}
             {store.description && <p className="text-muted-foreground mt-1">{store.description}</p>}
             <div className="flex flex-wrap gap-2 mt-3">
               <Badge variant="secondary" className="gap-1">
@@ -948,14 +971,28 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
 
         {/* Recherche + catégories */}
         <section className="space-y-3 mb-6">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Chercher un produit…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-11 rounded-xl"
-            />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Chercher un produit…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9 h-11 rounded-xl"
+              />
+            </div>
+            {/* P1 — tri du catalogue */}
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as typeof sort)}
+              aria-label="Trier les produits"
+              className="h-11 rounded-xl border bg-card px-3 text-sm shrink-0"
+            >
+              <option value="recent">Plus récents</option>
+              <option value="price_asc">Prix croissant</option>
+              <option value="price_desc">Prix décroissant</option>
+              <option value="name">Nom A → Z</option>
+            </select>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
             {(storeCats.length > 0
@@ -1287,6 +1324,34 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                   <div className="text-right shrink-0">
                     <p className="font-extrabold text-primary text-xl leading-tight">{formatFC(detail.priceUSD * rate)}</p>
                     <p className="text-xs text-muted-foreground">{formatUSD(detail.priceUSD)}</p>
+                    {/* P1 — partage de la fiche produit (URL SEO dédiée) */}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mt-1.5 h-7 px-2 text-xs"
+                      aria-label="Partager ce produit"
+                      onClick={async () => {
+                        const url = `${window.location.origin}/boutique/${slug}/produit/${detail.id}`
+                        try {
+                          if (navigator.share) {
+                            await navigator.share({
+                              title: detail.name,
+                              text: `${detail.name} — ${formatFC(detail.priceUSD * rate)}${store?.name ? ` chez ${store.name}` : ""}`,
+                              url,
+                            })
+                          } else {
+                            await navigator.clipboard.writeText(url)
+                            toast.success("Lien du produit copié.")
+                          }
+                        } catch {
+                          // partage annulé par l'utilisateur
+                        }
+                      }}
+                    >
+                      <Share2 className="w-3.5 h-3.5 mr-1" />
+                      Partager
+                    </Button>
                   </div>
                 </div>
                 {/* Mission Premium — description mise en forme + caractéristiques

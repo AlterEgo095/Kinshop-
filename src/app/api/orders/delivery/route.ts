@@ -92,47 +92,53 @@ export async function PATCH(req: NextRequest) {
       data.deliveryReason = reasonLabel || reasonNote || order.deliveryReason
     }
 
-    await db.order.update({ where: { id }, data })
+    // P1 — livraison + alignement commande + événement dans UNE transaction :
+    // « colis livré » ne peut pas être écrit sans que la commande passe livrée,
+    // ni sans sa trace immuable (et inversement en cas d'échec d'écriture).
+    const eventType =
+      deliveryStatus === "failed" ? "delivery_failed"
+      : deliveryStatus === "returned" ? "delivery_returned"
+      : order.deliveryStatus === "failed" && deliveryStatus === "assigned" ? "delivery_retry"
+      : "delivery_updated"
+    const alignStatus =
+      deliveryStatus === "delivered" && order.status !== "delivered"
+        ? "delivered"
+        : deliveryStatus === "returned" && !["returned", "refunded"].includes(order.status)
+          ? "returned"
+          : undefined
 
-    // Alignement commande : colis remis ⇒ commande livrée ; retour ⇒ commande retournée
-    if (deliveryStatus === "delivered" && order.status !== "delivered") {
-      await db.order.update({ where: { id }, data: { status: "delivered" } })
-    }
-    if (deliveryStatus === "returned" && !["returned", "refunded"].includes(order.status)) {
-      await db.order.update({ where: { id }, data: { status: "returned" } })
-      // LOT 1 — restitution du stock au retour définitif du colis (idempotent).
+    const updated = await db.$transaction(async (tx) => {
+      const u = await tx.order.update({
+        where: { id },
+        data: alignStatus ? { ...data, status: alignStatus } : data,
+      })
+      await tx.orderEvent.create({
+        data: {
+          orderId: order.id,
+          type: eventType,
+          actorType: "owner",
+          actorId: user.id,
+          actorLabel,
+          oldValue: order.deliveryStatus,
+          newValue: deliveryStatus,
+          reason:
+            reasonLabel || reasonNote
+              ? `${reasonLabel}${reasonNote ? (reasonLabel ? " — " : "") + reasonNote : ""}`.trim()
+              : undefined,
+        },
+      })
+      return u
+    })
+
+    // LOT 1 — restitution du stock au retour définitif du colis (idempotent,
+    // hors transaction : le helper re-vérifie lui-même l'unicité de l'effet).
+    if (alignStatus === "returned") {
       await restoreOrderStock(
         order.id,
         { type: "owner", id: user.id, label: actorLabel },
         "Stock restitué (retour livraison)",
       )
     }
-
-    // Réponse : état FRAIS (les alignements ci-dessus ne sont pas dans `data`)
-    const updated = await db.order.findUniqueOrThrow({ where: { id } })
-
-    // Événement immuable
-    const eventType =
-      deliveryStatus === "failed" ? "delivery_failed"
-      : deliveryStatus === "returned" ? "delivery_returned"
-      : order.deliveryStatus === "failed" && deliveryStatus === "assigned" ? "delivery_retry"
-      : "delivery_updated"
-
-    await db.orderEvent.create({
-      data: {
-        orderId: order.id,
-        type: eventType,
-        actorType: "owner",
-        actorId: user.id,
-        actorLabel,
-        oldValue: order.deliveryStatus,
-        newValue: deliveryStatus,
-        reason:
-          reasonLabel || reasonNote
-            ? `${reasonLabel}${reasonNote ? (reasonLabel ? " — " : "") + reasonNote : ""}`.trim()
-            : undefined,
-      },
-    })
 
     await logAudit({
       action: `order.delivery.${eventType}`,
