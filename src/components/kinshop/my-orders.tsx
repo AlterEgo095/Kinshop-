@@ -238,7 +238,7 @@ export function MyOrdersView({ onHome }: { onHome: () => void }) {
   )
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-50/50 to-background">
+    <div className="min-h-screen bg-gradient-to-b from-gold-400/10 to-background">
       <header className="sticky top-0 z-20 bg-background/80 backdrop-blur border-b">
         <div className="max-w-3xl mx-auto px-4 h-14 flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={onHome} aria-label="Retour à l'accueil">

@@ -24,7 +24,7 @@ function ErrorInner({ error, reset }: ErrorProps) {
   }, [error])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-emerald-50/60 to-background px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gold-400/10 to-background px-4">
       <div className="text-center max-w-md">
         <p className="text-6xl select-none">🛠️</p>
         <h1 className="mt-4 text-2xl md:text-3xl font-bold tracking-tight">{tr("err.500.title")}</h1>

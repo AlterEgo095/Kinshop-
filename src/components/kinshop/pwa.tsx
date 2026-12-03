@@ -120,7 +120,7 @@ export function PwaLayer({ visible = true }: { visible?: boolean }) {
 
   return (
     <div className="fixed bottom-4 left-4 right-4 sm:right-auto z-50 sm:max-w-xs animate-in slide-in-from-bottom-4 fade-in duration-300">
-      <div className="rounded-2xl border bg-white shadow-xl shadow-emerald-900/10 p-4">
+      <div className="rounded-2xl border bg-card shadow-xl shadow-emerald-900/10 p-4">
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
             <Smartphone className="w-6 h-6 text-white" />

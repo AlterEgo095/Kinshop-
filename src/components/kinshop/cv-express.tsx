@@ -1432,7 +1432,7 @@ export default function CvExpress({
   /* ═══════════════ Rendu ═══════════════ */
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-emerald-50/60 to-background">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-gold-400/10 to-background">
       {/* Header sticky */}
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
@@ -2066,7 +2066,7 @@ export default function CvExpress({
 
                 {/* Carte CTA en bas de l'aperçu */}
                 {onCreateStore && (
-                  <Card className="border-2 border-amber-200 bg-gradient-to-br from-amber-50/80 to-emerald-50/60">
+                  <Card className="border-2 border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-emerald-500/10">
                     <CardContent className="p-5 flex flex-col sm:flex-row items-center gap-4">
                       <span className="text-4xl shrink-0">🛍️</span>
                       <div className="flex-1 text-center sm:text-left">
@@ -2077,7 +2077,7 @@ export default function CvExpress({
                       </div>
                       <Button
                         onClick={onCreateStore}
-                        className="w-full sm:w-auto h-11 bg-amber-500 hover:bg-amber-600 text-white shrink-0 shadow-md"
+                        className="w-full sm:w-auto h-11 bg-amber-500 hover:bg-amber-600 text-amber-950 shrink-0 shadow-md"
                       >
                         Créer ma boutique
                       </Button>
@@ -2230,7 +2230,7 @@ export default function CvExpress({
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.4 }}
                     >
-                      <Card className="border-amber-300 bg-gradient-to-br from-amber-50 to-emerald-50 shadow-md">
+                      <Card className="border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-emerald-500/10 shadow-md">
                         <CardContent className="p-5 space-y-3 text-center">
                           <p className="font-semibold text-base">🛍️ Vous vendez aussi quelque chose ?</p>
                           <p className="text-sm text-muted-foreground">
@@ -2238,7 +2238,7 @@ export default function CvExpress({
                           </p>
                           <Button
                             onClick={onCreateStore}
-                            className="w-full h-11 bg-amber-500 hover:bg-amber-600 text-white shadow-md"
+                            className="w-full h-11 bg-amber-500 hover:bg-amber-600 text-amber-950 shadow-md"
                           >
                             Créer ma boutique en 5 min
                           </Button>

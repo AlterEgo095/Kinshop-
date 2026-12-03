@@ -1537,7 +1537,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
             transition={{ delay: 0.15 }}
             className="mb-6"
           >
-            <div className="rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 via-white to-emerald-50 p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/10 via-card to-emerald-500/10 p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
               <div className="w-12 h-12 rounded-2xl bg-amber-400 flex items-center justify-center shrink-0 shadow-md shadow-amber-200">
                 <Crown className="w-6 h-6 text-amber-950" />
               </div>
@@ -1557,15 +1557,15 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
             </div>
           </motion.div>
         ) : (
-          <div className="mb-6 rounded-2xl border border-emerald-300 bg-emerald-50/70 p-4 flex items-center gap-3">
+          <div className="mb-6 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 p-4 flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-400 flex items-center justify-center shrink-0">
               <Crown className="w-5 h-5 text-amber-950" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-emerald-900 flex items-center gap-2">
+              <p className="font-bold text-emerald-300 flex items-center gap-2">
                 Premium actif ✨
                 {store.premiumUntil && (
-                  <span className="text-xs font-medium text-emerald-700 bg-white border border-emerald-200 rounded-full px-2 py-0.5">
+                  <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
                     jusqu&apos;au{" "}
                     {new Date(store.premiumUntil).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
                   </span>
@@ -2225,7 +2225,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                       {zones.map((z) => (
                         <div
                           key={z.id}
-                          className={`rounded-xl border p-3 flex items-center gap-2 ${z.active ? "bg-white" : "bg-muted/40 opacity-70"}`}
+                          className={`rounded-xl border p-3 flex items-center gap-2 ${z.active ? "bg-card" : "bg-muted/40 opacity-70"}`}
                         >
                           <div className="flex-1 min-w-0">
                             <p className="font-semibold text-sm truncate flex items-center gap-1.5">
@@ -2340,7 +2340,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
                       {coupons.map((c) => (
                         <div
                           key={c.id}
-                          className={`rounded-xl border p-3 flex items-center gap-2 ${c.active ? "bg-white" : "bg-muted/40 opacity-70"}`}
+                          className={`rounded-xl border p-3 flex items-center gap-2 ${c.active ? "bg-card" : "bg-muted/40 opacity-70"}`}
                         >
                           <div className="flex-1 min-w-0">
                             <p className="font-mono font-bold text-sm truncate">{c.code}</p>
@@ -2407,7 +2407,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
             ) : (
               <div className="space-y-3">
                 {reviews.map((r) => (
-                  <div key={r.id} className={`rounded-xl border p-4 ${r.hidden ? "bg-muted/40 opacity-70" : "bg-white"}`}>
+                  <div key={r.id} className={`rounded-xl border p-4 ${r.hidden ? "bg-muted/40 opacity-70" : "bg-card"}`}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-semibold text-sm flex items-center gap-1.5 flex-wrap">
@@ -3168,7 +3168,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               <Label>Téléphone (mobile money) *</Label>
               <Input placeholder="0812345678" value={premPhone} onChange={(e) => setPremPhone(e.target.value)} maxLength={20} />
             </div>
-            <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-muted-foreground">
+            <div className="rounded-xl bg-amber-500/10 border border-amber-400/40 p-3 text-xs text-muted-foreground">
               Tu recevras une notification sur ton téléphone pour valider le paiement avec ton code PIN.
               Ton Premium s&apos;active automatiquement dès confirmation.
             </div>

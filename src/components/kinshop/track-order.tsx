@@ -102,7 +102,7 @@ export function TrackOrderView({ initialRef, onHome }: TrackOrderViewProps) {
   const stepIndex = order ? steps.findIndex((s) => s.status === order.status) : -1
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-emerald-50/50 to-background">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-gold-400/10 to-background">
       <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <Button variant="ghost" size="sm" onClick={onHome}>

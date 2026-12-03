@@ -29,7 +29,7 @@ export function StorefrontCardPreview({ p, rate }: { p: StorefrontPreviewData; r
   const main = p.images[0] || ""
   const snippet = descriptionPlainText(p.description)
   return (
-    <div className="rounded-xl border bg-white overflow-hidden shadow-sm max-w-[260px] w-full">
+    <div className="rounded-xl border bg-card overflow-hidden shadow-sm max-w-[260px] w-full">
       <div className="p-3">
         <div className="relative rounded-xl mb-2 overflow-hidden bg-emerald-50">
           {main ? (
@@ -63,7 +63,7 @@ export function StorefrontDetailPreview({ p, rate }: { p: StorefrontPreviewData;
   const gallery = p.images
   const current = gallery[idx] || gallery[0] || ""
   return (
-    <div className="rounded-xl border bg-white overflow-hidden shadow-sm max-w-[340px] w-full mx-auto">
+    <div className="rounded-xl border bg-card overflow-hidden shadow-sm max-w-[340px] w-full mx-auto">
       {/* Grande image + navigation (identique store-view) */}
       <div className="relative bg-emerald-50">
         <div className="aspect-square w-full overflow-hidden flex items-center justify-center">

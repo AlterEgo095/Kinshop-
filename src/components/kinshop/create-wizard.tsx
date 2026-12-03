@@ -170,7 +170,7 @@ export function CreateWizard({ onCreated, onCancel, platformRate = DEFAULT_RATE_
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-emerald-50/60 to-background">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-gold-400/10 to-background">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md">
         <div className="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -400,7 +400,7 @@ export function CreateWizard({ onCreated, onCancel, platformRate = DEFAULT_RATE_
             {products.length > 0 && (
               <div className="space-y-2 mb-6 max-h-64 overflow-y-auto scrollbar-thin">
                 {products.map((p, idx) => (
-                  <div key={idx} className="flex items-center gap-3 rounded-xl border bg-white p-3">
+                  <div key={idx} className="flex items-center gap-3 rounded-xl border bg-card p-3">
                     <span className="text-2xl">{p.emoji}</span>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{p.name}</p>

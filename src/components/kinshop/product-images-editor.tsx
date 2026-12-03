@@ -314,7 +314,7 @@ export function ProductImagesEditor({
       ) : (
         galleryLocked && (
           /* Mission Premium — verrou clair : la galerie multi-photos nécessite l'abonnement */
-          <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-emerald-50/60 p-4 space-y-3">
+          <div className="rounded-xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-emerald-500/10 p-4 space-y-3">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-amber-400 flex items-center justify-center shrink-0 shadow-sm">
                 <Crown className="w-5 h-5 text-amber-950" />

@@ -149,7 +149,7 @@ function AuthViewInner({ initialMode, next, onAuthed, onCancel, onSwitchMode }: 
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-emerald-50/60 to-background">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-gold-400/10 to-background">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md">
         <div className="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">

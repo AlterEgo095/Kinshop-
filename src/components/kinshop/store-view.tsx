@@ -123,7 +123,7 @@ function Stars({ n, size = "w-3.5 h-3.5" }: { n: number; size?: string }) {
 
 function ReviewItem({ review }: { review: ReviewData }) {
   return (
-    <div className="rounded-xl border bg-white p-3">
+    <div className="rounded-xl border bg-card p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold text-sm flex items-center gap-1.5 flex-wrap">
@@ -795,7 +795,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
   const rate = store.rateFC
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-emerald-50/50 to-background pb-24">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-gold-400/10 to-background pb-24">
       {/* Bandeau d'annonce globale (console admin) */}
       {platform.announcement && (
         <div className="bg-amber-100 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 text-center font-medium">
@@ -824,7 +824,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
           transition={{ duration: 0.35 }}
           className="py-8 flex flex-col sm:flex-row items-start sm:items-center gap-5"
         >
-          <div className="w-20 h-20 rounded-3xl bg-white border-2 shadow-md flex items-center justify-center text-5xl shrink-0">
+          <div className="w-20 h-20 rounded-3xl bg-card border-2 shadow-md flex items-center justify-center text-5xl shrink-0">
             {store.logoEmoji}
           </div>
           <div className="flex-1">
@@ -844,12 +844,12 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
               </Badge>
               <Badge variant="secondary">Par {store.ownerName}</Badge>
               {reviewStats && reviewStats.count > 0 && (
-                <Badge variant="outline" className="bg-white gap-1">
+                <Badge variant="outline" className="bg-card gap-1">
                   <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                   {reviewStats.avg.toFixed(1)} ({reviewStats.count} avis)
                 </Badge>
               )}
-              <Badge variant="outline" className="bg-white">Commandes via WhatsApp ✅</Badge>
+              <Badge variant="outline" className="bg-card">Commandes via WhatsApp ✅</Badge>
             </div>
           </div>
         </motion.section>
@@ -895,7 +895,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                   className={`px-4 py-2 rounded-full text-sm font-medium border whitespace-nowrap transition-all ${
                     active
                       ? "bg-primary text-white border-primary shadow-sm"
-                      : "bg-white border-border hover:border-primary/50"
+                      : "bg-card border-border hover:border-primary/50"
                   }`}
                 >
                   {c.icon ? `${c.icon} ` : ""}
@@ -1000,7 +1000,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
 
         {/* Info vendeur */}
         <section className="mt-10 mb-4">
-          <Card className="bg-white/70">
+          <Card className="bg-card/70">
             <CardContent className="p-5 flex flex-col sm:flex-row items-center gap-4">
               <div className="text-3xl">🤝</div>
               <div className="flex-1 text-center sm:text-left">
@@ -1017,7 +1017,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
         {/* V6 — Avis clients (section masquée si fonctionnalité désactivée par l'admin) */}
         {reviewsEnabled && (
         <section className="mb-6" aria-label="Avis clients">
-          <Card className="bg-white/70">
+          <Card className="bg-card/70">
             <CardContent className="p-5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
                 <div className="flex-1">
@@ -1231,7 +1231,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
               </div>
             ) : (
               cart.map((line) => (
-                <div key={line.product.id} className="flex items-center gap-3 rounded-xl border bg-white p-3">
+                <div key={line.product.id} className="flex items-center gap-3 rounded-xl border bg-card p-3">
                   <span className="text-3xl">{line.product.emoji}</span>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-sm truncate">{line.product.name}</p>
@@ -1402,7 +1402,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                   </DialogDescription>
                 </DialogHeader>
 
-                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-center">
+                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/40 p-4 text-center">
                   <p className="text-xs font-medium text-muted-foreground">Montant à payer</p>
                   <p className="text-3xl font-extrabold text-primary">{formatFC(payment.totalFC)}</p>
                   <p className="text-sm text-muted-foreground">({formatUSD(payment.totalUSD)})</p>
@@ -1646,7 +1646,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                     Réf : <strong className="text-foreground font-mono">{payment.ref}</strong>
                   </DialogDescription>
                 </DialogHeader>
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-left space-y-1">
+                <div className="rounded-xl bg-amber-500/10 border border-amber-400/40 p-4 text-sm text-left space-y-1">
                   <p className="font-semibold">⏳ En attente de confirmation du vendeur</p>
                   <p className="text-muted-foreground">
                     Le vendeur va vérifier dans son compte opérateur que le transfert est arrivé, puis confirmera
@@ -1718,7 +1718,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                     {formatFC(payment.totalFC)} payés
                   </DialogDescription>
                 </DialogHeader>
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-left space-y-1">
+                <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/40 p-4 text-sm text-left space-y-1">
                   <p className="font-semibold">✅ Commande payée en ligne</p>
                   <p className="text-muted-foreground">
                     Le vendeur a reçu ta commande et va préparer la livraison. Garde ta référence sous la main.
@@ -1760,7 +1760,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                   Réf : <strong className="text-foreground font-mono">{success.ref}</strong> — {formatFC(success.totalFC)} ({formatUSD(success.totalUSD)})
                 </DialogDescription>
               </DialogHeader>
-              <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-left">
+              <div className="rounded-xl bg-amber-500/10 border border-amber-400/40 p-4 text-sm text-left">
                 <p className="font-semibold mb-1">💳 Paiement — {payMethods.find((p) => p.id === effectivePayment)?.label}</p>
                 <p className="text-muted-foreground">
                   {cPayment === "cash"

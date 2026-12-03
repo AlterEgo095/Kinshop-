@@ -498,7 +498,7 @@ export function KinShopApp({ initialSlug }: { initialSlug?: string }) {
   // (#/admin, accès sans trace côté utilisateur) reste disponible pour désactiver le mode.
   if (platform.maintenance && view.name !== "admin") {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-b from-emerald-50/50 to-background">
+      <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-b from-gold-400/10 to-background">
         <div className="text-center space-y-4 max-w-md">
           <p className="text-6xl" aria-hidden="true">🛠️</p>
           <h1 className="text-2xl font-bold">

@@ -132,7 +132,7 @@ export function MarketplaceHome({ onOpenStore }: { onOpenStore: (slug: string) =
               className={`px-4 py-2 rounded-full text-sm font-medium border whitespace-nowrap transition-all ${
                 !cat
                   ? "bg-primary text-white border-primary shadow-sm"
-                  : "bg-white border-border hover:border-primary/50"
+                  : "bg-card border-border hover:border-primary/50"
               }`}
             >
               ✨ Tout
@@ -145,7 +145,7 @@ export function MarketplaceHome({ onOpenStore }: { onOpenStore: (slug: string) =
                 className={`px-4 py-2 rounded-full text-sm font-medium border whitespace-nowrap transition-all ${
                   cat === c.slug
                     ? "bg-primary text-white border-primary shadow-sm"
-                    : "bg-white border-border hover:border-primary/50"
+                    : "bg-card border-border hover:border-primary/50"
                 }`}
               >
                 {c.icon} {c.name}

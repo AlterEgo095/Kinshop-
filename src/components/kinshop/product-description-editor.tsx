@@ -74,7 +74,7 @@ export function ProductDescriptionEditor({
             <ProductDescription description={description} specs={specs} dense className="opacity-80" />
           </div>
         )}
-        <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-emerald-50/60 p-4 space-y-3">
+        <div className="rounded-xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-emerald-500/10 p-4 space-y-3">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-amber-400 flex items-center justify-center shrink-0 shadow-sm">
               <Crown className="w-5 h-5 text-amber-950" />
@@ -152,7 +152,7 @@ export function ProductDescriptionEditor({
       {(description.trim() || specs.some((s) => s.label && s.value)) && (
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">Aperçu de la mise en forme</p>
-          <div className="rounded-xl border bg-white p-3">
+          <div className="rounded-xl border bg-card p-3">
             <ProductDescription description={description} specs={specs} dense />
           </div>
         </div>

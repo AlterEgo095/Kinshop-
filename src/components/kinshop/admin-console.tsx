@@ -1162,7 +1162,7 @@ export function AdminConsole({
 
   if (!authed) {
     return (
-      <div className="min-h-screen flex flex-col bg-gradient-to-b from-emerald-50/60 to-background">
+      <div className="min-h-screen flex flex-col bg-gradient-to-b from-gold-400/10 to-background">
         <header className="border-b bg-background/80 backdrop-blur-md">
           <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
             <Button variant="ghost" size="sm" onClick={onBack}>
