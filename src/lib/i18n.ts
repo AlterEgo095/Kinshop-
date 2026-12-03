@@ -26,6 +26,12 @@ export const DICT = {
   "hdr.createShort": { fr: "Créer", en: "Create" },
   "hdr.createLong": { fr: "ma boutique", en: "my shop" },
 
+  /* ─── Bandeau & intertitres ─── */
+  "brand.tagline": { fr: "Meilleur qu'hier", en: "Better than yesterday" },
+  "eyebrow.problem": { fr: "Le problème", en: "The problem" },
+  "eyebrow.features": { fr: "Fonctionnalités", en: "Features" },
+  "eyebrow.faq": { fr: "Questions fréquentes", en: "Frequently asked questions" },
+
   /* ─── Hero ─── */
   "hero.badge": { fr: "100% conçu pour les vendeurs de Kin 🇨🇩", en: "100% built for Kin sellers 🇨🇩" },
   "hero.h1a": { fr: "Transforme ton statut WhatsApp en", en: "Turn your WhatsApp status into a" },
@@ -324,6 +330,116 @@ export const DICT = {
     fr: "Erreur lors de la réinitialisation. Réessaie.",
     en: "Error while resetting. Please try again.",
   },
+
+  /* ─── Suivi de commande publique (track-order) ─── */
+  "trk.badge": { fr: "Suivi de commande", en: "Order tracking" },
+  "trk.h1": { fr: "Suivre ma commande", en: "Track my order" },
+  "trk.hintA": {
+    fr: "Entre la référence reçue après ta commande (ex :",
+    en: "Enter the reference you received after ordering (e.g.",
+  },
+  "trk.hintB": { fr: ").", en: ")." },
+  "trk.refAria": { fr: "Référence de commande", en: "Order reference" },
+  "trk.search": { fr: "Chercher", en: "Search" },
+  "trk.errEmpty": {
+    fr: "Entre ta référence de commande (ex : CMD-2026-000001).",
+    en: "Enter your order reference (e.g. CMD-2026-000001).",
+  },
+  "trk.errNotFound": { fr: "Commande introuvable.", en: "Order not found." },
+  "trk.errUnknown": { fr: "Erreur inconnue", en: "Unknown error" },
+  "trk.current": { fr: "étape actuelle", en: "current step" },
+  "trk.placedOn": { fr: "Passée le", en: "Placed on" },
+  "trk.cancelledTitle": { fr: "Commande annulée", en: "Order cancelled" },
+  "trk.cancelledBody": {
+    fr: "Contacte le vendeur sur WhatsApp si tu as une question.",
+    en: "Contact the seller on WhatsApp if you have any question.",
+  },
+  "trk.mmConfirmed": {
+    fr: "Paiement mobile money confirmé en ligne ✅",
+    en: "Mobile money payment confirmed online ✅",
+  },
+  "trk.declared": {
+    fr: "Paiement déclaré — en attente de confirmation du vendeur",
+    en: "Payment declared — awaiting seller confirmation",
+  },
+  "trk.history": { fr: "Historique de la commande", en: "Order history" },
+  "trk.detail": { fr: "Détail de la commande", en: "Order details" },
+  "trk.subtotal": { fr: "Sous-total", en: "Subtotal" },
+  "trk.delivery": { fr: "Livraison", en: "Delivery" },
+  "trk.total": { fr: "Total", en: "Total" },
+  "trk.payment": { fr: "Paiement", en: "Payment" },
+  "trk.zone": { fr: "Zone", en: "Area" },
+  "trk.client": { fr: "Client", en: "Customer" },
+  "trk.contact": { fr: "Contacter le vendeur sur WhatsApp", en: "Contact the seller on WhatsApp" },
+  "trk.msgGreeting": { fr: "Bonjour", en: "Hello" },
+  "trk.msgBody": { fr: "je renseigne ma commande", en: "I'm following up on my order" },
+  "trk.pm.cash": { fr: "Espèces à la livraison", en: "Cash on delivery" },
+
+  /* Étapes du suivi */
+  "trk.st.new": { fr: "Commande reçue", en: "Order received" },
+  "trk.st.new.d": { fr: "Le vendeur a été notifié", en: "The seller has been notified" },
+  "trk.st.conf": { fr: "Confirmée", en: "Confirmed" },
+  "trk.st.conf.d": { fr: "En préparation par le vendeur", en: "Being prepared by the seller" },
+  "trk.st.conf.pickup.d": { fr: "Le vendeur prépare ta commande", en: "The seller is preparing your order" },
+  "trk.st.deliv": { fr: "Livrée", en: "Delivered" },
+  "trk.st.deliv.d": { fr: "Commande remise au client", en: "Order handed to the customer" },
+  "trk.st.pickup": { fr: "Prête pour le retrait", en: "Ready for pickup" },
+  "trk.st.pickup.d": { fr: "Viens la chercher en boutique", en: "Come pick it up at the shop" },
+  "trk.st.handover": { fr: "Remise", en: "Handover" },
+  "trk.st.handover.d": { fr: "Commande remise en main propre", en: "Order handed over in person" },
+
+  /* Badges de statut de la commande */
+  "trk.b.new": { fr: "Reçue", en: "Received" },
+  "trk.b.paid": { fr: "Payée en ligne", en: "Paid online" },
+  "trk.b.confirmed": { fr: "Confirmée", en: "Confirmed" },
+  "trk.b.ready": { fr: "Prête au retrait", en: "Ready for pickup" },
+  "trk.b.delivered": { fr: "Livrée", en: "Delivered" },
+  "trk.b.cancelled": { fr: "Annulée", en: "Cancelled" },
+
+  /* Statuts de commande (historique) */
+  "trk.os.new": { fr: "Nouvelle", en: "New" },
+  "trk.os.paid": { fr: "Payée en ligne", en: "Paid online" },
+  "trk.os.confirmed": { fr: "Confirmée", en: "Confirmed" },
+  "trk.os.processing": { fr: "En préparation", en: "Processing" },
+  "trk.os.ready": { fr: "Prête pour livraison", en: "Ready for delivery" },
+  "trk.os.ready_for_pickup": { fr: "Prête pour le retrait", en: "Ready for pickup" },
+  "trk.os.out_for_delivery": { fr: "En livraison", en: "Out for delivery" },
+  "trk.os.delivered": { fr: "Livrée", en: "Delivered" },
+  "trk.os.cancelled": { fr: "Annulée", en: "Cancelled" },
+  "trk.os.returned": { fr: "Retournée", en: "Returned" },
+  "trk.os.refunded": { fr: "Remboursée", en: "Refunded" },
+  "trk.os.disputed": { fr: "En litige", en: "Disputed" },
+
+  /* Statuts de livraison (historique) */
+  "trk.ds.not_assigned": { fr: "Non assignée", en: "Not assigned" },
+  "trk.ds.assigned": { fr: "Assignée à la livraison", en: "Assigned for delivery" },
+  "trk.ds.picked_up": { fr: "Colis récupéré", en: "Parcel picked up" },
+  "trk.ds.in_transit": { fr: "En transit", en: "In transit" },
+  "trk.ds.out_for_delivery": { fr: "En cours de remise", en: "Out for delivery" },
+  "trk.ds.delivered": { fr: "Livrée", en: "Delivered" },
+  "trk.ds.failed": { fr: "Échec de livraison", en: "Delivery failed" },
+  "trk.ds.returned": { fr: "Retournée au vendeur", en: "Returned to seller" },
+
+  /* Événements de la commande (historique) */
+  "trk.ev.created": { fr: "Commande créée", en: "Order created" },
+  "trk.ev.status_changed": { fr: "Statut mis à jour", en: "Status updated" },
+  "trk.ev.payment_selected": { fr: "Moyen de paiement choisi", en: "Payment method chosen" },
+  "trk.ev.payment_declared": { fr: "Paiement déclaré par le client", en: "Payment declared by the customer" },
+  "trk.ev.payment_proof": { fr: "Preuve de paiement jointe", en: "Payment proof attached" },
+  "trk.ev.payment_confirmed": { fr: "Paiement confirmé", en: "Payment confirmed" },
+  "trk.ev.payment_failed": { fr: "Paiement échoué", en: "Payment failed" },
+  "trk.ev.delivery_updated": { fr: "Livraison mise à jour", en: "Delivery updated" },
+  "trk.ev.delivery_failed": { fr: "Échec de livraison", en: "Delivery failed" },
+  "trk.ev.delivery_retry": { fr: "Nouvelle tentative de livraison", en: "New delivery attempt" },
+  "trk.ev.delivery_returned": { fr: "Retour au vendeur", en: "Returned to seller" },
+  "trk.ev.refund_requested": { fr: "Remboursement demandé", en: "Refund requested" },
+  "trk.ev.refund_approved": { fr: "Remboursement approuvé", en: "Refund approved" },
+  "trk.ev.refund_rejected": { fr: "Remboursement refusé", en: "Refund rejected" },
+  "trk.ev.refund_executed": { fr: "Remboursement exécuté", en: "Refund executed" },
+  "trk.ev.invoice_generated": { fr: "Facture générée", en: "Invoice generated" },
+  "trk.ev.invoice_cancelled": { fr: "Facture annulée", en: "Invoice cancelled" },
+  "trk.ev.note": { fr: "Note", en: "Note" },
+  "trk.ev.stock_restored": { fr: "Stock restitué", en: "Stock restored" },
 } as const
 
 export type DictKey = keyof typeof DICT

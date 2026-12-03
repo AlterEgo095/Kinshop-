@@ -263,7 +263,7 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
               <div key={dup} className="flex shrink-0">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <span key={i} className="flex items-center gap-6 px-6 font-ui text-[0.7rem] font-semibold uppercase tracking-[0.42em] text-gold-500/80">
-                    Meilleur qu&apos;hier
+                    {tr("brand.tagline")}
                     <span className="text-gold-400/60">✦</span>
                     KinShop
                     <span className="text-gold-400/60">✦</span>
@@ -289,7 +289,7 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
         {/* Problème → Solution */}
         <section className="max-w-6xl mx-auto px-4 py-16 md:py-24">
           <div className="text-center space-y-4 mb-12">
-            <p className="eyebrow-gold">Le problème</p>
+            <p className="eyebrow-gold">{tr("eyebrow.problem")}</p>
             <h2 className="font-display text-3xl md:text-4xl font-semibold text-cream">
               {tr("pb.title")}
             </h2>
@@ -352,7 +352,7 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
         {/* Fonctionnalités */}
         <section id="fonctions" className="max-w-6xl mx-auto px-4 py-16 md:py-24">
           <div className="text-center space-y-4 mb-12">
-            <p className="eyebrow-gold">Fonctionnalités</p>
+            <p className="eyebrow-gold">{tr("eyebrow.features")}</p>
             <h2 className="font-display text-3xl md:text-4xl font-semibold text-cream">{tr("ft.title")}</h2>
             <p className="text-sand">{tr("ft.sub")}</p>
           </div>
@@ -496,7 +496,7 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
         {/* Tarifs / FAQ */}
         <section id="tarifs" className="max-w-3xl mx-auto px-4 py-16 md:py-24">
           <div className="text-center space-y-4 mb-10">
-            <p className="eyebrow-gold">Questions fréquentes</p>
+            <p className="eyebrow-gold">{tr("eyebrow.faq")}</p>
             <h2 className="font-display text-3xl md:text-4xl font-semibold text-cream">{tr("faq.title")}</h2>
             <p className="text-sand">{tr("faq.sub")}</p>
           </div>
