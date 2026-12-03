@@ -15,7 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      DATABASE_URL: file:./ci.db
+      # Chemin absolu obligatoire : le serveur standalone s'exécute dans
+      # .next/standalone/ et ouvrirait une base vide avec un chemin relatif.
+      DATABASE_URL: file:${{ github.workspace }}/prisma/ci.db
       BASE_URL: http://127.0.0.1:3000
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +44,11 @@ jobs:
 
       - name: Build de production
         run: npm run build
+
+      - name: Préparer les assets standalone
+        run: |
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public
 
       - name: Démarrer le serveur de production
         run: |
