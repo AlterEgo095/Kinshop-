@@ -62,6 +62,7 @@ import {
 import { type PublicConfig, configBool } from "@/lib/config-defaults"
 import { DELIVERY_KIND_LABELS, type DeliveryKind } from "@/lib/order-workflow"
 import { ProductDescription } from "@/components/kinshop/product-description"
+import { LangSwitch } from "@/components/kinshop/lang-context"
 
 interface StoreViewProps {
   slug: string
@@ -924,9 +925,12 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
             <ArrowLeft className="w-4 h-4 mr-1" />
             KinShop
           </Button>
-          <Badge variant="outline" className="text-xs">
-            🇨🇩 {store.city}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <LangSwitch />
+            <Badge variant="outline" className="text-xs">
+              🇨🇩 {store.city}
+            </Badge>
+          </div>
         </div>
       </header>
 

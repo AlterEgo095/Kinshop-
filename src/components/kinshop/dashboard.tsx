@@ -122,6 +122,7 @@ import {
 } from "@/lib/order-workflow"
 import { isPremiumActive, planOf, PLANS } from "@/lib/plans"
 import { StatusStudio } from "@/components/kinshop/status-studio"
+import { LangSwitch } from "@/components/kinshop/lang-context"
 import { ProductImagesEditor } from "@/components/kinshop/product-images-editor"
 import { ProductDescriptionEditor } from "@/components/kinshop/product-description-editor"
 import {
@@ -1843,6 +1844,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
               <Share2 className="w-4 h-4 mr-1" />
               Partager
             </Button>
+            <LangSwitch />
             <Button size="sm" onClick={() => onViewStore(store.slug)}>
               <ExternalLink className="w-4 h-4 mr-1" />
               Voir ma boutique

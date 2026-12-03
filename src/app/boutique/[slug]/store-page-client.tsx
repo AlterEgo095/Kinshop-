@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { StoreView } from "@/components/kinshop/store-view"
+import { LangProvider } from "@/components/kinshop/lang-context"
 import type { PublicConfig } from "@/lib/config-defaults"
 
 interface AuthUser {
@@ -54,14 +55,16 @@ export function StorePageClient({ slug, initialProductId }: { slug: string; init
   }, [refreshMe])
 
   return (
-    <StoreView
-      slug={slug}
-      onBack={() => router.push("/")}
-      platformRate={defaultRateFC}
-      config={config}
-      authUser={authUser}
-      onAuthed={refreshMe}
-      initialProductId={initialProductId}
-    />
+    <LangProvider>
+      <StoreView
+        slug={slug}
+        onBack={() => router.push("/")}
+        platformRate={defaultRateFC}
+        config={config}
+        authUser={authUser}
+        onAuthed={refreshMe}
+        initialProductId={initialProductId}
+      />
+    </LangProvider>
   )
 }

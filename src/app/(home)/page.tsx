@@ -2,6 +2,7 @@ import { headers } from "next/headers"
 import { db } from "@/lib/db"
 import { normalizeDomain } from "@/lib/domain"
 import { KinShopApp } from "@/components/kinshop/kinshop-app"
+import { LangProvider } from "@/components/kinshop/lang-context"
 
 // Résolution dynamique obligatoire : la page dépend de l'en-tête Host
 // (kinshop.store = plateforme, maboutique.cd = boutique du vendeur)
@@ -24,5 +25,9 @@ export default async function Home() {
   } catch {
     // Host indisponible ou erreur : plateforme par défaut
   }
-  return <KinShopApp initialSlug={initialSlug} />
+  return (
+    <LangProvider>
+      <KinShopApp initialSlug={initialSlug} />
+    </LangProvider>
+  )
 }

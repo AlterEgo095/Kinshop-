@@ -31,6 +31,14 @@ function readLangCookie(): Lang | null {
 }
 
 export function LangProvider({ children }: { children: React.ReactNode }) {
+  // Réentrant : un provider déjà présent (landing, auth-view) est réutilisé au
+  // lieu d'empiler un second localisateur sur le même DOM.
+  const parent = useContext(LangContext)
+  if (parent) return <>{children}</>
+  return <LangProviderRoot>{children}</LangProviderRoot>
+}
+
+function LangProviderRoot({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("fr")
 
   useEffect(() => {
@@ -54,6 +62,21 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
     document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`
     document.documentElement.lang = next
   }, [])
+
+  // Écrans historiques (tableau de bord, vitrine) : traduction DOM FR→EN,
+  // chargée à la demande pour ne pas alourdir le bundle FR (réseau 3G).
+  useEffect(() => {
+    if (lang !== "en") return
+    let cancelled = false
+    let stop: (() => void) | undefined
+    import("@/lib/ui-localizer").then(({ installUiLocalizer }) => {
+      if (!cancelled) stop = installUiLocalizer()
+    })
+    return () => {
+      cancelled = true
+      stop?.()
+    }
+  }, [lang])
 
   const tr = useMemo(() => makeTr(lang), [lang])
 
