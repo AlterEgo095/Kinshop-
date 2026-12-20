@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import { guardAdmin, logAdminAction } from "@/lib/admin"
 
@@ -11,38 +12,50 @@ export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams
     const q = (sp.get("q") || "").toLowerCase().trim()
+    const page = Math.max(1, Math.floor(Number(sp.get("page") || "1")) || 1)
+    const pageSize = Math.min(100, Math.max(1, Math.floor(Number(sp.get("pageSize") || "50")) || 50))
 
-    const users = await db.user.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 300,
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        whatsapp: true,
-        role: true,
-        status: true,
-        suspendedAt: true,
-        suspendedReason: true,
-        createdAt: true,
-        stores: { select: { name: true, slug: true, status: true, verificationStatus: true, isPremium: true, premiumUntil: true } },
-        _count: { select: { orders: true, reports: true } },
-      },
-    })
+    const where: Prisma.UserWhereInput = {}
+    if (q) {
+      const onlyDigits = q.replace(/\D/g, "")
+      const or: Prisma.UserWhereInput[] = [
+        { email: { contains: q } },
+        { name: { contains: q } },
+      ]
+      if (onlyDigits) {
+        or.push({ whatsapp: { contains: onlyDigits } })
+      }
+      where.OR = or
+    }
 
-    const filtered = q
-      ? users.filter(
-          (u) =>
-            u.email.toLowerCase().includes(q) ||
-            u.name.toLowerCase().includes(q) ||
-            u.whatsapp.includes(q.replace(/\D/g, "") || "␀"),
-        )
-      : users
+    const [users, total] = await db.$transaction([
+      db.user.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          whatsapp: true,
+          role: true,
+          status: true,
+          suspendedAt: true,
+          suspendedReason: true,
+          createdAt: true,
+          stores: { select: { name: true, slug: true, status: true, verificationStatus: true, isPremium: true, premiumUntil: true } },
+          _count: { select: { orders: true, reports: true } },
+        },
+      }),
+      db.user.count({ where }),
+    ])
 
-    const owners = filtered.filter((u) => u.stores.length > 0).length
+    const owners = await db.user.count({ where: { ...where, stores: { some: {} } } })
+    const suspended = await db.user.count({ where: { ...where, status: "suspended" } })
 
     return NextResponse.json({
-      users: filtered.map((u) => ({
+      users: users.map((u) => ({
         ...u,
         premiumActive:
           u.stores.length > 0 &&
@@ -50,11 +63,15 @@ export async function GET(req: NextRequest) {
             (s) => s.isPremium && s.premiumUntil && new Date(s.premiumUntil).getTime() > Date.now(),
           ),
       })),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
       stats: {
-        total: users.length,
+        total,
         owners,
-        customers: users.length - owners,
-        suspended: users.filter((u) => u.status === "suspended").length,
+        customers: total - owners,
+        suspended,
       },
     })
   } catch (e) {

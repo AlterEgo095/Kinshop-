@@ -44,36 +44,43 @@ interface AdminUser {
 export function AdminUsersTab() {
   const [users, setUsers] = useState<AdminUser[] | null>(null)
   const [stats, setStats] = useState<{ total: number; owners: number; customers: number; suspended: number } | null>(null)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
   const [q, setQ] = useState("")
   const [busyId, setBusyId] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (nextPage = 1) => {
     try {
-      const res = await fetch("/api/admin/users", { cache: "no-store" })
+      const params = new URLSearchParams({ page: String(nextPage), pageSize: String(pageSize) })
+      if (q) params.set("q", q)
+      const res = await fetch(`/api/admin/users?${params.toString()}`, { cache: "no-store" })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       setUsers(data.users)
       setStats(data.stats)
+      setTotal(data.total ?? 0)
+      setPage(nextPage)
+      setPageSize(data.pageSize ?? pageSize)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur")
       setUsers([])
+      setTotal(0)
     }
-  }, [])
+  }, [q, pageSize])
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       await Promise.resolve()
-      if (!cancelled) await load()
+      if (!cancelled) await load(page)
     })()
     return () => {
       cancelled = true
     }
   }, [load])
 
-  const filtered = (users ?? []).filter(
-    (u) => !q || u.email.toLowerCase().includes(q.toLowerCase()) || u.name.toLowerCase().includes(q.toLowerCase()),
-  )
+  // Recherche côté serveur (gérée par l'API) : pas de filtrage client ici.
 
   // P5 (F5-3) — suspension de compte (motif obligatoire, sessions révoquées)
   const accountAction = async (id: string, action: "suspend" | "unsuspend") => {
@@ -92,7 +99,7 @@ export function AdminUsersTab() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       toast.success(action === "suspend" ? "Compte suspendu — sessions révoquées ✅" : "Suspension levée ✅")
-      await load()
+      await load(page)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur")
     } finally {
@@ -111,54 +118,81 @@ export function AdminUsersTab() {
 
       <div className="relative">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input placeholder="Rechercher par nom ou email…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+        <Input placeholder="Rechercher par nom ou email…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} className="pl-9" />
       </div>
 
       {users === null ? (
         <Skeleton className="h-40 w-full" />
       ) : (
-        <div className="space-y-2 max-h-[60vh] overflow-y-auto scrollbar-thin pr-1">
-          {filtered.map((u) => (
-            <Card key={u.id}>
-              <CardContent className="p-3 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm truncate">
-                    {u.name} <span className="text-muted-foreground font-normal">· {u.email}</span>
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {u.stores.length > 0
-                      ? u.stores.map((s) => `${s.name} (${s.verificationStatus === "verified" ? "vérifiée" : s.verificationStatus})`).join(", ")
-                      : "Client — aucune boutique"}
-                    {" · "}
-                    {u._count.orders} commande(s)
-                  </p>
-                  <p className="text-[11px] text-muted-foreground/70">Inscrit {timeAgo(u.createdAt)}</p>
-                </div>
-                <div className="flex flex-col items-end gap-1 shrink-0">
-                  {u.role === "admin" && <Badge className="bg-slate-800 text-white">Admin</Badge>}
-                  {u.premiumActive && <Badge className="bg-amber-100 text-amber-800 border-amber-200">Premium</Badge>}
-                  {u.status === "suspended" && (
-                    <Badge className="bg-rose-100 text-rose-700 border-rose-200" title={u.suspendedReason || undefined}>
-                      Suspendu
-                    </Badge>
-                  )}
-                  {u.role !== "admin" && (
-                    u.status === "suspended" ? (
-                      <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busyId === u.id} onClick={() => accountAction(u.id, "unsuspend")}>
-                        Réactiver
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="outline" className="h-7 text-xs text-rose-600 hover:text-rose-700" disabled={busyId === u.id} onClick={() => accountAction(u.id, "suspend")}>
-                        Suspendre
-                      </Button>
-                    )
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-          {filtered.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">Aucun compte trouvé.</p>}
-        </div>
+        <>
+          <div className="space-y-2 max-h-[60vh] overflow-y-auto scrollbar-thin pr-1">
+            {(users ?? []).map((u) => (
+              <Card key={u.id}>
+                <CardContent className="p-3 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm truncate">
+                      {u.name} <span className="text-muted-foreground font-normal">· {u.email}</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {u.stores.length > 0
+                        ? u.stores.map((s) => `${s.name} (${s.verificationStatus === "verified" ? "vérifiée" : s.verificationStatus})`).join(", ")
+                        : "Client — aucune boutique"}
+                      {" · "}
+                      {u._count.orders} commande(s)
+                    </p>
+                    <p className="text-[11px] text-muted-foreground/70">Inscrit {timeAgo(u.createdAt)}</p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    {u.role === "admin" && <Badge className="bg-slate-800 text-white">Admin</Badge>}
+                    {u.premiumActive && <Badge className="bg-amber-100 text-amber-800 border-amber-200">Premium</Badge>}
+                    {u.status === "suspended" && (
+                      <Badge className="bg-rose-100 text-rose-700 border-rose-200" title={u.suspendedReason || undefined}>
+                        Suspendu
+                      </Badge>
+                    )}
+                    {u.role !== "admin" && (
+                      u.status === "suspended" ? (
+                        <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busyId === u.id} onClick={() => accountAction(u.id, "unsuspend")}>
+                          Réactiver
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="outline" className="h-7 text-xs text-rose-600 hover:text-rose-700" disabled={busyId === u.id} onClick={() => accountAction(u.id, "suspend")}>
+                          Suspendre
+                        </Button>
+                      )
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+            {(users ?? []).length === 0 && <p className="text-sm text-muted-foreground text-center py-8">Aucun compte trouvé.</p>}
+          </div>
+
+          {/* Pagination utilisateurs */}
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => load(page - 1)}
+              className="h-7 px-2"
+            >
+              Précédent
+            </Button>
+            <span className="text-muted-foreground">
+              Page {page} sur {Math.max(1, Math.ceil(total / pageSize))} ({total} compte{total > 1 ? "s" : ""})
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= Math.ceil(total / pageSize) || total === 0}
+              onClick={() => load(page + 1)}
+              className="h-7 px-2"
+            >
+              Suivant
+            </Button>
+          </div>
+        </>
       )}
     </div>
   )
@@ -198,26 +232,34 @@ const REPORT_NEXT_ACTIONS: Record<string, { status: string; label: string; tone:
 export function AdminReportsTab() {
   const [reports, setReports] = useState<AdminReport[] | null>(null)
   const [counts, setCounts] = useState<{ open: number; under_review: number; action_required: number } | null>(null)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (nextPage = 1) => {
     try {
-      const res = await fetch("/api/admin/reports", { cache: "no-store" })
+      const params = new URLSearchParams({ page: String(nextPage), pageSize: String(pageSize) })
+      const res = await fetch(`/api/admin/reports?${params.toString()}`, { cache: "no-store" })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       setReports(data.reports)
       setCounts(data.counts)
+      setTotal(data.total ?? 0)
+      setPage(nextPage)
+      setPageSize(data.pageSize ?? pageSize)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur")
       setReports([])
+      setTotal(0)
     }
-  }, [])
+  }, [pageSize])
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       await Promise.resolve()
-      if (!cancelled) await load()
+      if (!cancelled) await load(page)
     })()
     return () => {
       cancelled = true
@@ -235,7 +277,7 @@ export function AdminReportsTab() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       toast.success("Signalement mis à jour ✅")
-      await load()
+      await load(page)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur")
     } finally {
@@ -266,7 +308,7 @@ export function AdminReportsTab() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       toast.success("Boutique suspendue et signalement marqué « Action requise » ✅")
-      await load()
+      await load(page)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur")
     } finally {
@@ -350,6 +392,30 @@ export function AdminReportsTab() {
           ))}
         </div>
       )}
+        {/* Pagination signalements */}
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => load(page - 1)}
+            className="h-7 px-2"
+          >
+            Précédent
+          </Button>
+          <span className="text-muted-foreground">
+            Page {page} sur {Math.max(1, Math.ceil(total / pageSize))} ({total} signalement{total > 1 ? "s" : ""})
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= Math.ceil(total / pageSize) || total === 0}
+            onClick={() => load(page + 1)}
+            className="h-7 px-2"
+          >
+            Suivant
+          </Button>
+        </div>
     </div>
   )
 }

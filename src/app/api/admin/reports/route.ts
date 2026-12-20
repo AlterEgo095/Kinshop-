@@ -23,17 +23,31 @@ export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams
     const status = sp.get("status") || ""
-    const reports = await db.report.findMany({
-      where: status && REPORT_STATUSES.includes(status) ? { status } : undefined,
-      orderBy: { createdAt: "desc" },
-      take: 200,
-    })
+    const page = Math.max(1, Math.floor(Number(sp.get("page") || "1")) || 1)
+    const pageSize = Math.min(100, Math.max(1, Math.floor(Number(sp.get("pageSize") || "50")) || 50))
+
+    const where: Record<string, unknown> = {}
+    if (status && REPORT_STATUSES.includes(status)) {
+      where.status = status
+    }
+
+    const [reports, total] = await db.$transaction([
+      db.report.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      db.report.count({ where }),
+    ])
+
     const counts = {
       open: await db.report.count({ where: { status: "open" } }),
       under_review: await db.report.count({ where: { status: "under_review" } }),
       action_required: await db.report.count({ where: { status: "action_required" } }),
     }
-    return NextResponse.json({ reports, counts })
+
+    return NextResponse.json({ reports, counts, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) })
   } catch (e) {
     console.error("GET /api/admin/reports", e)
     return NextResponse.json({ error: "Erreur serveur." }, { status: 500 })
