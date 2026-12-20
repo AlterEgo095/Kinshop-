@@ -305,7 +305,8 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   const [pausing, setPausing] = useState(false)
   const [copied, setCopied] = useState(false)
   // P1 — erreurs de chargement visibles + « Réessayer » (plus de catch silencieux)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  // loadError stocke { status, message } pour diagnostiquer précisément (400/404/500/réseau).
+  const [loadError, setLoadError] = useState<{ status: number | null; message: string } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   // Premium Chariow
@@ -1105,7 +1106,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
         if (cancelled) return
         if (!res.ok) {
           if (res.status === 404) setNotFound(true)
-          else setLoadError("Impossible de charger ta boutique. Vérifie ta connexion puis réessaie.")
+          else setLoadError({ status: res.status, message: data?.error || `Erreur serveur (HTTP ${res.status}).` })
         } else {
           setStore(data.store)
           setProducts(data.store.products || [])
@@ -1127,7 +1128,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           await Promise.all([loadOrders(), loadStats(), loadNotifications(), loadInvoices(), loadRefunds(), loadCustomers()])
         }
       } catch {
-        if (!cancelled) setLoadError("Connexion impossible. Vérifie ton réseau puis réessaie.")
+        if (!cancelled) setLoadError({ status: null, message: "Connexion impossible. Vérifie ton réseau puis réessaie." })
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -1775,7 +1776,10 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
         <div className="text-center space-y-4 max-w-sm">
           <p className="text-5xl">📡</p>
           <h1 className="text-xl font-bold">Chargement impossible</h1>
-          <p className="text-sm text-muted-foreground">{loadError}</p>
+          <p className="text-sm text-muted-foreground">{loadError.message}</p>
+          {loadError.status != null && (
+            <p className="text-xs text-muted-foreground">Statut serveur : {loadError.status}</p>
+          )}
           <Button onClick={() => setReloadKey((k) => k + 1)}>Réessayer</Button>
         </div>
       </div>
