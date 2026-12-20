@@ -5,7 +5,8 @@ import { descriptionPlainText } from "@/lib/kinshop"
 import { StorePageClient } from "../../store-page-client"
 
 // P1 — fiche produit crawable : /boutique/[slug]/produit/[id]
-export const dynamic = "force-dynamic"
+// Données publiques : ISR 1 h puis régénération à la demande.
+export const revalidate = 3600
 
 const SITE_URL = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN
   ? `https://${process.env.NEXT_PUBLIC_PLATFORM_DOMAIN}`

@@ -90,7 +90,7 @@ export function MarketplaceHome({ onOpenStore, onCreateStore }: { onOpenStore: (
       await Promise.resolve()
       if (cancelled) return
       try {
-        const res = await fetch(`/api/home${cat ? `?cat=${encodeURIComponent(cat)}` : ""}`, { cache: "no-store" })
+        const res = await fetch(`/api/home${cat ? `?cat=${encodeURIComponent(cat)}` : ""}`)
         const d = await res.json()
         if (!cancelled && res.ok) setData(d)
         else if (!cancelled && !res.ok) setData(null)

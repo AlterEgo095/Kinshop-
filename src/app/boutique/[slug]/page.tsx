@@ -4,9 +4,9 @@ import { db } from "@/lib/db"
 import { StorePageClient } from "./store-page-client"
 
 // P1 — vitrine premium : URL propre, crawable, avec OG + JSON-LD.
-// La page serveur ne lit que des données publiques ; l'interactivité (panier,
-// paiement, compte) reste dans la vitrine cliente existante.
-export const dynamic = "force-dynamic"
+// Données publiques : ISR 1 h puis régénération à la demande.
+// L'interactivité (panier, paiement, compte) reste dans la vitrine cliente.
+export const revalidate = 3600
 
 const SITE_URL = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN
   ? `https://${process.env.NEXT_PUBLIC_PLATFORM_DOMAIN}`
