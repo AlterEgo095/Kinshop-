@@ -220,6 +220,21 @@ export const DICT = {
     fr: "© 2025 KinShop · M-Pesa, Airtel Money et Orange Money sont des marques de leurs propriétaires",
     en: "© 2025 KinShop · M-Pesa, Airtel Money and Orange Money are trademarks of their respective owners",
   },
+  "footer.link.home": { fr: "Accueil", en: "Home" },
+  "footer.link.how": { fr: "Comment ça marche", en: "How it works" },
+  "footer.link.pricing": { fr: "Tarifs", en: "Pricing" },
+  "footer.link.faq": { fr: "FAQ", en: "FAQ" },
+  "footer.link.terms": { fr: "Conditions d'utilisation", en: "Terms of service" },
+  "footer.link.privacy": { fr: "Confidentialité", en: "Privacy policy" },
+  "footer.createShop": { fr: "Créer ma boutique", en: "Create my shop" },
+
+  /* ─── Bloc vendeur (Lot C) ─── */
+  "vendor.waMsg": { fr: "Bonjour {name}, je suis intéressé par vos produits.", en: "Hello {name}, I'm interested in your products." },
+  "vendor.verified": { fr: "Vérifié", en: "Verified" },
+  "vendor.premium": { fr: "Premium", en: "Premium" },
+  "vendor.cta": { fr: "Contacter sur WhatsApp", en: "Contact on WhatsApp" },
+  "vendor.noContact": { fr: "Aucun numéro", en: "No number" },
+  "vendor.viewShop": { fr: "Voir la boutique", en: "View shop" },
 
   /* ─── Pages d'erreur (vague 3) ─── */
   "err.404.title": { fr: "Page introuvable", en: "Page not found" },

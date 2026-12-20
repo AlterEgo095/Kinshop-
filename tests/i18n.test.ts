@@ -13,7 +13,7 @@ test("dictionnaire FR/EN : chaque clé a les deux langues, non vides", () => {
 
 test("dictionnaire : les valeurs EN diffèrent du FR (hors chaînes universelles)", () => {
   // Quelques valeurs sont identiques par nature (sigles, monnaies, ponctuation).
-  const allowed = new Set(["hero.sep", "ft.f3t", "trk.hintB", "trk.total", "trk.ev.note"])
+  const allowed = new Set(["hero.sep", "ft.f3t", "trk.hintB", "trk.total", "trk.ev.note", "vendor.premium", "footer.link.faq"])
   for (const [key, value] of Object.entries(DICT)) {
     if (allowed.has(key)) continue
     assert.ok(value.en !== value.fr, `traduction en identique au fr : ${key}`)

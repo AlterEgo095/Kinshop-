@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/accordion"
 import { configNum, configStr, type PublicConfig } from "@/lib/config-defaults"
 import { MarketplaceHome } from "@/components/kinshop/marketplace-home"
+import { VendorBlock } from "@/components/kinshop/vendor-block"
 import { buildWhatsAppLink, formatPhoneDisplay } from "@/lib/kinshop"
 import { LangProvider, LangSwitch, useLang } from "@/components/kinshop/lang-context"
 
@@ -493,6 +494,34 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
           </div>
         </section>
 
+        {/* Vendor en vedette (Lot C) */}
+        <section className="max-w-6xl mx-auto px-4 py-16 md:py-24">
+          <div className="text-center space-y-4 mb-12">
+            <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/[0.07] px-4 py-1.5 eyebrow-gold text-[0.64rem]!">
+              {tr("eyebrow.features")}
+            </span>
+            <h2 className="font-display text-3xl md:text-4xl font-semibold text-cream">
+              Une boutique qui inspire confiance
+            </h2>
+            <p className="text-sand max-w-2xl mx-auto">
+              Découvrez un exemple de vitrine KinShop : identité, badge de confiance, avis et contact WhatsApp en un clic.
+            </p>
+          </div>
+          <div className="lg:max-w-3xl mx-auto">
+            <VendorBlock
+              name="Maman Ngo Boutique"
+              logoEmoji="🛍️"
+              city="Gombe, Kinshasa"
+              description="Pagne wax, tissus africains et accessoires de mode pour femmes et enfants. Livraison rapide à Kinshasa et dans toute la RDC."
+              whatsapp="+243810000000"
+              verificationStatus="verified"
+              isPremium={true}
+              reviewStats={{ avg: 4.8, count: 32 }}
+              productCount={14}
+            />
+          </div>
+        </section>
+
         {/* Tarifs / FAQ */}
         <section id="tarifs" className="max-w-3xl mx-auto px-4 py-16 md:py-24">
           <div className="text-center space-y-4 mb-10">
@@ -536,32 +565,97 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
         </section>
       </main>
 
-      {/* Footer sticky */}
+      {/* Footer sticky (Lot C — enrichi) */}
       <footer className="mt-auto border-t border-primary/15 bg-[#080807]">
-        <div className="max-w-6xl mx-auto px-4 py-9 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <span className="crown-tile w-8 h-8 rounded-lg flex items-center justify-center">
-              <Crown className="w-4 h-4" strokeWidth={1.8} />
-            </span>
-            <span className="font-display tracking-[0.14em] text-cream">
-              KIN<span className="gold-text">SHOP</span>
-            </span>
+        <div className="max-w-6xl mx-auto px-4 py-12">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8 mb-8">
+            <div className="col-span-2 lg:col-span-3">
+              <div className="flex items-center gap-2.5 mb-3">
+                <span className="crown-tile w-8 h-8 rounded-lg flex items-center justify-center">
+                  <Crown className="w-4 h-4" strokeWidth={1.8} />
+                </span>
+                <span className="font-display tracking-[0.14em] text-cream">
+                  KIN<span className="gold-text">SHOP</span>
+                </span>
+              </div>
+              <p className="text-sm text-sand leading-relaxed">
+                {footerTagline || tr("footer.tagline")}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-primary/50 mb-3">
+                Boutique
+              </p>
+              <ul className="space-y-2">
+                <li>
+                  <a href="#comment" className="text-sm text-sand/80 hover:text-gold-300 transition-colors">
+                    {tr("footer.link.how")}
+                  </a>
+                </li>
+                <li>
+                  <a href="#tarifs" className="text-sm text-sand/80 hover:text-gold-300 transition-colors">
+                    {tr("footer.link.pricing")}
+                  </a>
+                </li>
+                <li>
+                  <a href="#tarifs" className="text-sm text-sand/80 hover:text-gold-300 transition-colors">
+                    {tr("footer.link.faq")}
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-primary/50 mb-3">
+                Legal
+              </p>
+              <ul className="space-y-2">
+                <li>
+                  <a href="#" className="text-sm text-sand/80 hover:text-gold-300 transition-colors">
+                    {tr("footer.link.terms")}
+                  </a>
+                </li>
+                <li>
+                  <a href="#" className="text-sm text-sand/80 hover:text-gold-300 transition-colors">
+                    {tr("footer.link.privacy")}
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-primary/50 mb-3">
+                Contact
+              </p>
+              <ul className="space-y-2">
+                {supportWhatsapp && (
+                  <li>
+                    <a
+                      href={buildWhatsAppLink(supportWhatsapp, tr("footer.waMsg"))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 text-sm text-gold-300 hover:text-gold-100 transition-colors"
+                    >
+                      💬 {formatPhoneDisplay(supportWhatsapp)}
+                    </a>
+                  </li>
+                )}
+                <li>
+                  <button
+                    onClick={onCreateStore}
+                    className="flex items-center gap-2 w-full text-sm text-gold-300 hover:text-gold-100 transition-colors"
+                  >
+                    <Store className="w-4 h-4" />
+                    {tr("footer.createShop")}
+                  </button>
+                </li>
+              </ul>
+            </div>
           </div>
-          <p className="text-sm text-sand text-center">
-            {footerTagline || tr("footer.tagline")}
-          </p>
-          <div className="flex flex-col items-center sm:items-end gap-1">
-            {supportWhatsapp && (
-              <a
-                href={buildWhatsAppLink(supportWhatsapp, tr("footer.waMsg"))}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm font-medium text-gold-300 hover:text-gold-100 transition-colors"
-              >
-                💬 {tr("footer.support")} {formatPhoneDisplay(supportWhatsapp)}
-              </a>
-            )}
-            <p className="text-xs text-sand/80">{tr("footer.copy")}</p>
+          <div className="border-t border-primary/15 pt-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-xs text-sand/70">{tr("footer.copy")}</p>
+            <div className="flex items-center gap-4 text-xs text-sand/60">
+              <span>🇨🇩</span>
+              <span>RDC — Kinshasa</span>
+            </div>
           </div>
         </div>
       </footer>
