@@ -1127,11 +1127,28 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
 
         {/* Catalogue */}
         {filtered.length === 0 ? (
-          <Card>
-            <CardContent className="p-10 text-center space-y-2">
-              <p className="text-5xl">🔍</p>
-              <p className="font-semibold">Aucun produit trouvé</p>
-              <p className="text-sm text-muted-foreground">Essaie une autre recherche ou une autre catégorie.</p>
+          <Card className="text-center">
+            <CardContent className="p-12 space-y-3">
+              <p className="text-6xl">{search || category !== "Tout" || effectiveStoreCatId ? "🔍" : "📭"}</p>
+              <p className="font-semibold text-lg">
+                {search || category !== "Tout" || effectiveStoreCatId
+                  ? "Aucun produit trouvé"
+                  : "Cette boutique est vide pour le moment"}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {search || category !== "Tout" || effectiveStoreCatId
+                  ? "Essaie une autre recherche ou une autre catégorie."
+                  : "Le vendeur n’a pas encore publié de produits. Reviens plus tard !"}
+              </p>
+              {(search || category !== "Tout" || effectiveStoreCatId) && (
+                <Button variant="outline" size="sm" onClick={() => {
+                  setSearch("")
+                  setCategory("Tout")
+                  setStoreCatId(null)
+                }}>
+                  Effacer les filtres
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
@@ -1155,6 +1172,8 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                         <img
                           src={p.images?.[0] || p.imageUrl}
                           alt={p.name}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-32 md:h-36 object-cover group-hover:scale-105 transition-transform"
                         />
                       ) : (
@@ -1189,11 +1208,13 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                       <p className="font-extrabold text-primary text-lg leading-tight">
                         {formatFC(p.priceUSD * rate)}
                       </p>
-                      {/* LOT 1 — vitrine honnête : disponibilité visible */}
+                      {/* Stock badge (Lot B) — statut de disponibilité en couleur */}
                       {p.stock <= 0 ? (
-                        <p className="text-[10px] font-semibold text-red-600">Rupture de stock</p>
+                        <Badge variant="destructive" className="w-fit mb-2 text-[10px]">Rupture de stock</Badge>
                       ) : p.stock <= 5 ? (
-                        <p className="text-[10px] text-amber-600">Plus que {p.stock} en stock</p>
+                        <Badge variant="outline" className="w-fit mb-2 text-[10px] border-amber-200 bg-amber-50 text-amber-700">
+                          Plus que {p.stock}
+                        </Badge>
                       ) : null}
                       <div className="flex items-center justify-between mt-2">
                         <span className="text-xs text-muted-foreground">{formatUSD(p.priceUSD)}</span>
@@ -1203,9 +1224,9 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                             Ajouter
                           </Button>
                         ) : (
-                          <span className="inline-flex items-center h-8 px-3 rounded-md border border-red-200 bg-red-50 text-[11px] font-bold uppercase tracking-wide text-red-600" aria-label={`${p.name} indisponible`}>
+                          <Badge variant="destructive" className="h-8 px-3 text-[10px] font-bold uppercase tracking-wide">
                             Épuisé
-                          </span>
+                          </Badge>
                         )}
                       </div>
                     </div>
