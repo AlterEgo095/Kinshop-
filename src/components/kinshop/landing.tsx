@@ -87,6 +87,13 @@ function LandingInner({ user, userStore, onCreateStore, onAuth, onLogout, onDemo
 
   return (
     <div className="brand-night min-h-screen flex flex-col">
+      {/* Skip to content (a11y) */}
+      <a
+        href="#catalogue-anchor"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-lg"
+      >
+        Passer au contenu principal
+      </a>
       {/* Bandeau d'annonce globale (console admin) */}
       {announcement && (
         <div className="bg-primary/10 border-b border-primary/25 text-gold-100 text-sm px-4 py-2.5 text-center font-medium">

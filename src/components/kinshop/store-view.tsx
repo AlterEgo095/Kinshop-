@@ -1219,7 +1219,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                       <div className="flex items-center justify-between mt-2">
                         <span className="text-xs text-muted-foreground">{formatUSD(p.priceUSD)}</span>
                         {p.stock > 0 ? (
-                          <Button size="sm" className="h-8 px-3" onClick={() => addToCart(p)} aria-label={`Ajouter ${p.name} au panier`}>
+                          <Button size="sm" className="h-8 px-3 active:scale-95" onClick={() => addToCart(p)} aria-label={`Ajouter ${p.name} au panier`}>
                             <Plus className="w-4 h-4 mr-0.5" />
                             Ajouter
                           </Button>
@@ -1476,7 +1476,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                 )}
                 <Button
                   size="lg"
-                  className="w-full text-base"
+                  className="w-full text-base active:scale-95"
                   disabled={detail.stock <= 0}
                   onClick={() => {
                     addToCart(detail)
@@ -1546,7 +1546,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
                 </div>
                 <Button
                   size="lg"
-                  className="w-full text-base"
+                  className="w-full text-base active:scale-95"
                   onClick={() => {
                     setCartOpen(false)
                     setCheckoutOpen(true)
