@@ -5,7 +5,7 @@ import { ChevronRight, Crown, ShieldCheck, Star, Store, Smartphone, ExternalLink
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { buildWhatsAppLink, formatPhoneDisplay } from "@/lib/kinshop"
+import { buildWhatsAppLink } from "@/lib/kinshop"
 import { cn } from "@/lib/utils"
 import { useLang } from "@/components/kinshop/lang-context"
 

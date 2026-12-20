@@ -116,7 +116,7 @@ export function MarketplaceHome({ onOpenStore, onCreateStore }: { onOpenStore: (
     }).catch(() => {})
   }
 
-  if (loaded && (!data || (data.sponsored.length === 0 && data.popular.length === 0 && data.newest.length === 0 && data.products.length === 0 && !(data.categories && data.categories.length > 0)))) {
+  if (loaded && (!data || (data.sponsored.length === 0 && data.popular.length === 0 && data.newest.length === 0 && data.products.length === 0))) {
     return (
       <section className="max-w-6xl mx-auto px-4 py-10 space-y-8" aria-label="Marketplace KinShop">
         <EmptyState

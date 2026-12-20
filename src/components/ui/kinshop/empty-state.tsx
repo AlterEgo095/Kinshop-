@@ -22,7 +22,7 @@ export function EmptyState({
   className,
 }: EmptyStateProps) {
   return (
-    <Card className={cn("text-center", className)}>
+    <Card className={cn("text-center", className)} role="region" aria-label={title}>
       <CardContent className="p-10 sm:p-14 space-y-4">
         <div className="flex items-center justify-center">
           <div
@@ -32,8 +32,8 @@ export function EmptyState({
             {icon}
           </div>
         </div>
-        <h3 className="font-semibold text-lg text-foreground">{title}</h3>
-        <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
+        <h3 id="empty-state-title" className="font-semibold text-lg text-foreground">{title}</h3>
+        <p id="empty-state-description" className="text-sm text-muted-foreground leading-relaxed" aria-describedby="empty-state-title">{description}</p>
         {ctaLabel && ctaOnClick && (
           <Button onClick={ctaOnClick} className="w-full sm:w-auto" size="sm">
             {ctaLabel}
