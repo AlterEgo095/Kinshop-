@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import type { CSSProperties } from "react"
+import type { CSSProperties, SVGProps } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import {
   AlertCircle,
@@ -104,6 +104,19 @@ const PAYMENTS: { id: PaymentMethod; label: string; sub: string; emoji: string }
   { id: "airtel", label: "Airtel Money", sub: "Mobile money", emoji: "🔴" },
   { id: "orange", label: "Orange Money", sub: "Mobile money", emoji: "🟠" },
   { id: "cash", label: "Espèces à la livraison", sub: "À la livraison", emoji: "💵" },
+]
+
+/* ─────────── Lot A — Bandeau de confiance ─────────── */
+
+const TRUST_ITEMS: {
+  id: string
+  label: string
+  icon: React.ComponentType<SVGProps<SVGSVGElement>>
+}[] = [
+  { id: "payment", label: "Paiement Mobile Money", icon: Smartphone },
+  { id: "delivery", label: "Livraison à Kinshasa", icon: Truck },
+  { id: "whatsapp", label: "Commande via WhatsApp", icon: MessageCircle },
+  { id: "cash", label: "Paiement à la livraison", icon: CheckCircle2 },
 ]
 
 const ZONES_KIN = [
@@ -935,46 +948,117 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4">
-        {/* En-tête boutique */}
+        {/* Hero boutique : identité de marque, confiance et appels à l'action en pliure */}
         <motion.section
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className="py-8 flex flex-col sm:flex-row items-start sm:items-center gap-5"
+          transition={{ duration: 0.4 }}
+          className="relative px-4 sm:px-0 py-8 sm:py-12 overflow-hidden"
         >
-          <div className="w-20 h-20 rounded-3xl bg-card border-2 shadow-md flex items-center justify-center text-5xl shrink-0">
-            {store.logoEmoji}
-          </div>
-          <div className="flex-1">
-            <h1 className="text-3xl font-extrabold tracking-tight flex items-center gap-2 flex-wrap">
-              {store.name}
-              {/* P5 (F5-1) — badge Vérifiée : statut réel confirmé par l'administration */}
-              {store.verificationStatus === "verified" && (
-                <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 gap-1" aria-label="Boutique vérifiée par KinShop">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Vérifiée
-                </Badge>
-              )}
-            </h1>
-            {store.slogan && <p className="text-primary font-semibold mt-1">{store.slogan}</p>}
-            {store.description && <p className="text-muted-foreground mt-1">{store.description}</p>}
-            <div className="flex flex-wrap gap-2 mt-3">
-              <Badge variant="secondary" className="gap-1">
-                <MapPin className="w-3 h-3" /> {store.city}
-              </Badge>
-              <Badge variant="secondary">Par {store.ownerName}</Badge>
-              {reviewStats && reviewStats.count > 0 && (
-                <Badge variant="outline" className="bg-card gap-1">
-                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                  {reviewStats.avg.toFixed(1)} ({reviewStats.count} avis)
-                </Badge>
-              )}
-              <Badge variant="outline" className="bg-card">Commandes via WhatsApp ✅</Badge>
+          <div className="absolute inset-0 bg-gradient-to-b from-primary/10 via-background to-background pointer-events-none" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[560px] h-[260px] bg-primary/10 rounded-full blur-[100px] -translate-y-1/3 pointer-events-none" />
+          <div className="max-w-5xl mx-auto relative z-10">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 sm:gap-6">
+              <div className="shrink-0">
+                <div className="w-24 h-24 rounded-[2rem] bg-primary/10 border border-primary/20 flex items-center justify-center text-6xl shadow-lg shadow-primary/20">
+                  {store.logoEmoji}
+                </div>
+              </div>
+              <div className="flex-1">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground flex items-center gap-2 flex-wrap">
+                    {store.name}
+                    {/* P5 (F5-1) — badge Vérifiée : statut réel confirmé par l'administration */}
+                    {store.verificationStatus === "verified" && (
+                      <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 gap-1" aria-label="Boutique vérifiée par KinShop">
+                        <ShieldCheck className="w-3.5 h-3.5" /> Vérifiée
+                      </Badge>
+                    )}
+                    {store.isPremium && (
+                      <Badge variant="outline" className="bg-card gap-1" aria-label="Boutique Premium KinShop">
+                        Premium
+                      </Badge>
+                    )}
+                  </h1>
+                  {store.slogan && (
+                    <p className="text-primary font-semibold text-sm sm:text-base leading-tight">
+                      {store.slogan}
+                    </p>
+                  )}
+                  {store.description && (
+                    <p className="text-muted-foreground text-sm mt-1 line-clamp-2">
+                      {store.description}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 mt-3 sm:mt-4">
+                  <Badge variant="secondary" className="gap-1">
+                    <MapPin className="w-3 h-3" /> {store.city}
+                  </Badge>
+                  <Badge variant="secondary" className="gap-1">
+                    Par {store.ownerName}
+                  </Badge>
+                  {reviewStats && reviewStats.count > 0 && (
+                    <Badge variant="outline" className="bg-card gap-1">
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                      {reviewStats.avg.toFixed(1)} ({reviewStats.count} avis)
+                    </Badge>
+                  )}
+                  <Badge variant="outline" className="bg-card">Commandes via WhatsApp ✅</Badge>
+                </div>
+                <div className="mt-4 sm:mt-6 flex flex-wrap items-center gap-2">
+                  {storeWaHref ? (
+                    <a
+                      href={storeWaHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-primary/30 hover:bg-primary/90 transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                      aria-label={`Commander via WhatsApp chez ${store.name}`}
+                    >
+                      <MessageCircle className="w-4 h-4" /> Commander via WhatsApp
+                    </a>
+                  ) : (
+                    <Button variant="outline" size="sm" className="px-4 py-2.5 text-sm font-semibold" disabled>
+                      Commander via WhatsApp
+                    </Button>
+                  )}
+                  <a
+                    href="#catalogue"
+                    className="flex items-center gap-2 border border-input bg-background px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-accent hover:text-accent-foreground transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    aria-label="Voir les produits de la boutique"
+                  >
+                    Voir les produits <ChevronRight className="w-4 h-4" />
+                  </a>
+                </div>
+                <p className="mt-4 sm:mt-6 text-xs text-muted-foreground/80">
+                  Livraison dans toute la ville
+                </p>
+              </div>
             </div>
           </div>
         </motion.section>
 
-        {/* Recherche + catégories */}
-        <section className="space-y-3 mb-6">
+        {/* Bandeau de confiance — promesses de la boutique */}
+        <section className="mt-6 sm:mt-8 border border-border/60 rounded-xl bg-card/50 p-3 sm:p-4">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mx-auto max-w-[24ch] text-center mb-3">
+            Promesses de la boutique
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {TRUST_ITEMS.map((item) => (
+              <div key={item.id} className="flex flex-col items-center gap-1">
+                <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                  <item.icon className="w-3.5 h-3.5" />
+                </div>
+                <span className="text-[10px] sm:text-xs text-foreground/80 font-medium leading-tight">
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Recherche + catégories — reste visible au défilement du catalogue */}
+        <section id="catalogue-anchor" className="sticky top-[56px] z-20 space-y-3 mb-6 bg-background/80 backdrop-blur-md border-b border-border/50 shadow-sm">
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -1051,7 +1135,7 @@ export function StoreView({ slug, onBack, platformRate, config = {}, authUser = 
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
+          <div id="catalogue" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
             {filtered.map((p, i) => (
               <motion.div
                 key={p.id}

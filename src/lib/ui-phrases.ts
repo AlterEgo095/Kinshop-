@@ -952,6 +952,14 @@ export const UI_EN: Record<string, string> = {
   "🛍️ Propulsé par KinShop": "🛍️ Powered by KinShop",
   "3 caractères minimum": "3 characters minimum",
   "👤 Client": "👤 Customer",
+  "Commander via WhatsApp": "Order via WhatsApp",
+  "Voir les produits": "View products",
+  "Livraison dans toute la ville": "Delivery across the city",
+  "Promesses de la boutique": "Store promises",
+  "Paiement Mobile Money": "Mobile Money payment",
+  "Livraison à Kinshasa": "Delivery in Kinshasa",
+  "Commande via WhatsApp": "Order via WhatsApp",
+  "Paiement à la livraison": "Cash on delivery",
 }
 
 /** Gabarits trop génériques pour du texte libre (noms/descriptions produits) :
@@ -967,6 +975,7 @@ export const UI_ATTRIBUTE_ONLY_PATTERNS: RegExp[] = [
 export const UI_PATTERNS: Array<[RegExp, string]> = [
   // Variantes spécifiques d'abord (avant les génériques « Voir/Modifier… »).
   [/^(.+) produit\(s\) en vente$/, "$1 product(s) on sale"],
+  [/^Par (.+)$/, "By $1"],
   [/^(.+) article\(s\) — (.+)$/, "$1 item(s) — $2"],
   [UI_ATTRIBUTE_ONLY_PATTERNS[3], "$1 unavailable"],
   [/^Voir (.+) chez (.+)$/, "View $1 at $2"],

@@ -141,6 +141,7 @@
   }
   html {
     color-scheme: dark;
+    scroll-behavior: smooth;
   }
   /* P2 a11y — anneau de focus doré visible au clavier sur les éléments
      personnalisés (les composants shadcn gardent leur ring utilitaire). */
