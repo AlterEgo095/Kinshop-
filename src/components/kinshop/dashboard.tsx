@@ -304,9 +304,11 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
   const [savingSettings, setSavingSettings] = useState(false)
   const [pausing, setPausing] = useState(false)
   const [copied, setCopied] = useState(false)
-  // P1 — erreurs de chargement visibles + « Réessayer » (plus de catch silencieux)
-  // loadError stocke { status, message } pour diagnostiquer précisément (400/404/500/réseau).
-  const [loadError, setLoadError] = useState<{ status: number | null; message: string } | null>(null)
+  // P1 — erreurs de chargement visibles + « Réessayer » (plus de catch silencieux).
+  // loadError stocke { status, message, detail } pour diagnostiquer précisément
+  // (400/404/500/réseau) et distinguer un problème de slug, d'authentification,
+  // de domaine personnalisé ou d'erreur serveur.
+  const [loadError, setLoadError] = useState<{ status: number | null; message: string; detail?: string } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   // Premium Chariow
@@ -1101,12 +1103,18 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
     setLoadError(null)
     ;(async () => {
       try {
-        const res = await fetch(`/api/stores?slug=${encodeURIComponent(slug)}`)
+        // Guard : un slug manquant rend l'appel API inutile.
+        if (!slug || slug.trim() === "") {
+          if (!cancelled) setLoadError({ status: 400, message: "Slug de boutique manquant.", detail: "Le slug n'a pas été transmis au tableau de bord." })
+          if (!cancelled) setLoading(false)
+          return
+        }
+        const res = await fetch(`/api/stores?slug=${encodeURIComponent(slug)}`, { cache: "no-store" })
         const data = await res.json()
         if (cancelled) return
         if (!res.ok) {
           if (res.status === 404) setNotFound(true)
-          else setLoadError({ status: res.status, message: data?.error || `Erreur serveur (HTTP ${res.status}).` })
+          else setLoadError({ status: res.status, message: data?.error || `Erreur serveur (HTTP ${res.status}).`, detail: typeof data === "string" ? data : undefined })
         } else {
           setStore(data.store)
           setProducts(data.store.products || [])
@@ -1128,7 +1136,7 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           await Promise.all([loadOrders(), loadStats(), loadNotifications(), loadInvoices(), loadRefunds(), loadCustomers()])
         }
       } catch {
-        if (!cancelled) setLoadError({ status: null, message: "Connexion impossible. Vérifie ton réseau puis réessaie." })
+        if (!cancelled) setLoadError({ status: null, message: "Connexion impossible. Vérifie ton réseau puis réessaie.", detail: "Erreur réseau lors de l'appel GET /api/stores." })
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -1779,6 +1787,9 @@ export function Dashboard({ slug, onBack, onViewStore, platformRate, onLogout, c
           <p className="text-sm text-muted-foreground">{loadError.message}</p>
           {loadError.status != null && (
             <p className="text-xs text-muted-foreground">Statut serveur : {loadError.status}</p>
+          )}
+          {loadError.detail && (
+            <p className="text-xs text-muted-foreground break-all">{loadError.detail}</p>
           )}
           <Button onClick={() => setReloadKey((k) => k + 1)}>Réessayer</Button>
         </div>
