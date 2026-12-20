@@ -236,6 +236,22 @@ export const DICT = {
   "vendor.noContact": { fr: "Aucun numéro", en: "No number" },
   "vendor.viewShop": { fr: "Voir la boutique", en: "View shop" },
 
+  /* ─── États vides (Sprint 1) ─── */
+  "empty.marketplace.title": { fr: "Aucune boutique pour le moment", en: "No shops for the moment" },
+  "empty.marketplace.description": { fr: "Les boutiques apparaîtront ici dès qu'un vendeur publiera ses produits.", en: "Shops will appear here as soon as a seller publishes their products." },
+  "empty.store.title": { fr: "Boutique introuvable", en: "Shop not found" },
+  "empty.store.description": { fr: "Vérifie le lien, ou retourne à l'accueil pour créer ta propre boutique.", en: "Check the link, or head back home to create your own shop." },
+  "empty.search.title": { fr: "Aucun produit trouvé", en: "No products found" },
+  "empty.search.description": { fr: "Essaie une autre recherche ou une autre catégorie.", en: "Try another search or another category." },
+  "empty.cart.title": { fr: "Panier vide", en: "Empty cart" },
+  "empty.cart.description": { fr: "Ajoute des produits pour commander.", en: "Add products to place an order." },
+
+  /* ─── Surcouche WhatsApp (Sprint 1) ─── */
+  "whatsapp.title": { fr: "Ouvrir WhatsApp ?", en: "Open WhatsApp?" },
+  "whatsapp.message": { fr: "Tu vas être redirigé·e vers WhatsApp pour contacter {name}.", en: "You'll be redirected to WhatsApp to contact {name}." },
+  "whatsapp.confirm": { fr: "Ouvrir WhatsApp", en: "Open WhatsApp" },
+  "whatsapp.cancel": { fr: "Annuler", en: "Cancel" },
+
   /* ─── Pages d'erreur (vague 3) ─── */
   "err.404.title": { fr: "Page introuvable", en: "Page not found" },
   "err.404.body": {

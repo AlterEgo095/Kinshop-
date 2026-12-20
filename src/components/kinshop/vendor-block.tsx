@@ -1,9 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronRight, Crown, ShieldCheck, Star, Store, Smartphone } from "lucide-react"
+import { ChevronRight, Crown, ShieldCheck, Star, Store, Smartphone, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { buildWhatsAppLink, formatPhoneDisplay } from "@/lib/kinshop"
 import { cn } from "@/lib/utils"
 import { useLang } from "@/components/kinshop/lang-context"
@@ -36,6 +37,7 @@ export function VendorBlock({
 }: VendorBlockProps) {
   const { tr } = useLang()
   const [copied, setCopied] = useState(false)
+  const [waConfirmOpen, setWaConfirmOpen] = useState(false)
   const waDigits = (whatsapp || "").replace(/\D/g, "")
   const waHref = waDigits ? buildWhatsAppLink(whatsapp || "", tr("vendor.waMsg")) : null
 
@@ -99,13 +101,11 @@ export function VendorBlock({
           <p className="text-sm text-sand leading-relaxed line-clamp-2">{description}</p>
         )}
 
-        {/* CTA WhatsApp */}
+        {/* CTA WhatsApp — surcouche de confirmation avant de quitter le site */}
         <div className="mt-4 lg:mt-0 lg:ml-auto flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           {waHref ? (
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Button
+              onClick={() => setWaConfirmOpen(true)}
               className="inline-flex items-center gap-2 bg-primary text-white px-5 py-3 rounded-xl text-sm font-semibold shadow-lg shadow-primary/30 hover:bg-primary/90 transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               aria-label={`Contacter ${name} sur WhatsApp`}
             >
@@ -114,7 +114,7 @@ export function VendorBlock({
               {copied && (
                 <span className="ml-1 text-xs text-emerald-400">✅</span>
               )}
-            </a>
+            </Button>
           ) : (
             <Button variant="outline" className="px-5 py-3 text-sm font-semibold" disabled>
               {tr("vendor.noContact")}
@@ -135,6 +135,32 @@ export function VendorBlock({
             <CopyIcon className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Surcouche de confirmation WhatsApp */}
+        <Dialog open={waConfirmOpen} onOpenChange={setWaConfirmOpen}>
+          <DialogContent className="sm:max-w-md text-center space-y-4">
+            <DialogHeader className="space-y-1">
+              <DialogTitle className="text-lg font-bold">{tr("whatsapp.title")}</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground">
+                {tr("whatsapp.message").replace("{name}", name)}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col sm:flex-row gap-2 justify-center w-full">
+              <Button
+                asChild
+                className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                <a href={waHref || undefined} target="_blank" rel="noopener noreferrer">
+                  {tr("whatsapp.confirm")}
+                  <ExternalLink className="w-4 h-4 ml-1" />
+                </a>
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setWaConfirmOpen(false)}>
+                {tr("whatsapp.cancel")}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         <button
           type="button"

@@ -10,7 +10,9 @@ import { Flame, Loader2, Sparkles, Megaphone, Package, ShieldCheck } from "lucid
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { EmptyState } from "@/components/ui/kinshop/empty-state"
 import { formatUSD } from "@/lib/kinshop"
+import { LangProvider, useLang } from "@/components/kinshop/lang-context"
 
 interface HomeCategory {
   id: string
@@ -73,12 +75,13 @@ function StoreCard({
   )
 }
 
-export function MarketplaceHome({ onOpenStore }: { onOpenStore: (slug: string) => void }) {
+export function MarketplaceHome({ onOpenStore, onCreateStore }: { onOpenStore: (slug: string) => void; onCreateStore?: () => void }) {
   const [data, setData] = useState<HomeData | null>(null)
   const [loaded, setLoaded] = useState(false)
   // P2 — catégorie globale active (slug) ; null = toutes catégories
   const [cat, setCat] = useState<string | null>(null)
   const [catLoading, setCatLoading] = useState(false)
+  const { tr } = useLang()
 
   useEffect(() => {
     let cancelled = false
@@ -114,7 +117,17 @@ export function MarketplaceHome({ onOpenStore }: { onOpenStore: (slug: string) =
   }
 
   if (loaded && (!data || (data.sponsored.length === 0 && data.popular.length === 0 && data.newest.length === 0 && data.products.length === 0 && !(data.categories && data.categories.length > 0)))) {
-    return null // rien à montrer — aucune donnée fabriquée
+    return (
+      <section className="max-w-6xl mx-auto px-4 py-10 space-y-8" aria-label="Marketplace KinShop">
+        <EmptyState
+          icon={<Package className="w-12 h-12 text-muted-foreground/40" />}
+          title={tr("empty.marketplace.title")}
+          description={tr("empty.marketplace.description")}
+          ctaLabel={onCreateStore ? tr("cta.createFree") : undefined}
+          ctaOnClick={onCreateStore}
+        />
+      </section>
+    )
   }
 
   return (
