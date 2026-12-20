@@ -5,13 +5,12 @@
 // populaire = visites réelles 30 j, nouveautés = dernières boutiques.
 
 import { useEffect, useState } from "react"
-import { motion } from "framer-motion"
-import { Flame, Loader2, Sparkles, Megaphone, Package, ShieldCheck } from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
+import { Flame, Loader2, Sparkles, Megaphone, Package } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/kinshop/empty-state"
-import { formatUSD } from "@/lib/kinshop"
+import { StoreCard } from "@/components/ui/kinshop/store-card"
+import { ProductCard } from "@/components/ui/kinshop/product-card"
 import { LangProvider, useLang } from "@/components/kinshop/lang-context"
 
 interface HomeCategory {
@@ -29,50 +28,6 @@ interface HomeData {
   // P2 — navigation par catégories globales (barre d'icônes + filtre actif)
   categories?: HomeCategory[]
   category?: HomeCategory | null
-}
-
-function StoreCard({
-  emoji,
-  name,
-  city,
-  description,
-  badge,
-  verified,
-  onOpen,
-}: {
-  emoji: string
-  name: string
-  city: string
-  description: string
-  badge?: React.ReactNode
-  verified?: boolean
-  onOpen: () => void
-}) {
-  return (
-    <motion.button
-      whileHover={{ y: -2 }}
-      whileTap={{ scale: 0.98 }}
-      onClick={onOpen}
-      className="text-left w-full"
-      aria-label={`Ouvrir la boutique ${name}`}
-    >
-      <Card className="h-full hover:shadow-md transition-shadow">
-        <CardContent className="p-4 space-y-1.5">
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-2xl" aria-hidden="true">{emoji}</span>
-            {badge}
-          </div>
-          <p className="font-bold text-sm truncate flex items-center gap-1">
-            {name}
-            {/* P5 (F5-1) — statut vérifié confirmé par l'administration */}
-            {verified && <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-label="Boutique vérifiée" />}
-          </p>
-          <p className="text-xs text-muted-foreground">📍 {city}</p>
-          {description && <p className="text-xs text-muted-foreground/80 line-clamp-2">{description}</p>}
-        </CardContent>
-      </Card>
-    </motion.button>
-  )
 }
 
 export function MarketplaceHome({ onOpenStore, onCreateStore }: { onOpenStore: (slug: string) => void; onCreateStore?: () => void }) {
@@ -189,11 +144,13 @@ export function MarketplaceHome({ onOpenStore, onCreateStore }: { onOpenStore: (
             {data.sponsored.map((s) => (
               <StoreCard
                 key={s.campaignId}
+                variant="featured"
                 emoji={s.logoEmoji}
                 name={s.name}
                 city={s.city}
                 description={s.description}
                 verified={s.verified}
+                isPremium={s.verified}
                 badge={<Badge className="bg-amber-100 text-amber-800 border border-amber-300 text-[10px]">Sponsorisé</Badge>}
                 onOpen={() => {
                   trackClick(s.campaignId)
@@ -216,11 +173,13 @@ export function MarketplaceHome({ onOpenStore, onCreateStore }: { onOpenStore: (
             {data.popular.slice(0, 4).map((s) => (
               <StoreCard
                 key={s.slug}
+                variant="default"
                 emoji={s.logoEmoji}
                 name={s.name}
                 city={s.city}
                 description={s.description}
                 verified={s.verified}
+                visitors30d={s.visitors30d}
                 badge={<span className="text-[11px] text-muted-foreground">{s.visitors30d} visiteurs</span>}
                 onOpen={() => onOpenStore(s.slug)}
               />
@@ -237,33 +196,19 @@ export function MarketplaceHome({ onOpenStore, onCreateStore }: { onOpenStore: (
           </p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {data.products.slice(0, 4).map((p) => (
-              <motion.button
+              <ProductCard
                 key={p.id}
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => onOpenStore(p.store.slug)}
-                className="text-left w-full"
-                aria-label={`Voir ${p.name} chez ${p.store.name}`}
-              >
-                <Card className="h-full hover:shadow-md transition-shadow">
-                  <CardContent className="p-4 space-y-1">
-                    <div className="h-16 flex items-center justify-center text-3xl" aria-hidden="true">
-                      {p.imageUrl ? (
-                        <img src={p.imageUrl} alt={p.name} className="h-16 w-16 object-cover rounded-lg" />
-                      ) : (
-                        p.emoji || <Package className="w-6 h-6 text-muted-foreground/40" />
-                      )}
-                    </div>
-                    <p className="font-bold text-sm truncate">{p.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{p.store.name}</p>
-                    {/* Mission Premium — extrait de description (accueil marketplace) */}
-                    {p.description && (
-                      <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2 min-h-[2em]">{p.description}</p>
-                    )}
-                    <p className="text-sm font-extrabold text-primary">{formatUSD(p.priceUSD)}</p>
-                  </CardContent>
-                </Card>
-              </motion.button>
+                id={p.id}
+                name={p.name}
+                emoji={p.emoji}
+                imageUrl={p.imageUrl}
+                priceUSD={p.priceUSD}
+                category={p.category}
+                description={p.description}
+                storeName={p.store.name}
+                storeSlug={p.store.slug}
+                onOpen={onOpenStore}
+              />
             ))}
           </div>
         </div>
@@ -277,7 +222,7 @@ export function MarketplaceHome({ onOpenStore, onCreateStore }: { onOpenStore: (
           </p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {data.newest.slice(0, 4).map((s) => (
-              <StoreCard key={s.slug} emoji={s.logoEmoji} name={s.name} city={s.city} description={s.description} onOpen={() => onOpenStore(s.slug)} />
+              <StoreCard key={s.slug} variant="compact" emoji={s.logoEmoji} name={s.name} city={s.city} description={s.description} onOpen={() => onOpenStore(s.slug)} />
             ))}
           </div>
         </div>
